@@ -5,6 +5,81 @@ const pytest = require('./pytest-backend');
 const allure = require('./allure-backend');
 
 /**
+ * Recursively lists files under a folder matching a file extension.
+ *
+ * Behavior:
+ * - Walks the folder recursively and keeps only files with the given extension
+ *   (case-insensitive). Handles the Dirent parentPath/path naming difference.
+ * - Throws when the folder can't be read, so callers can map it to an error result.
+ *
+ * @param {string} folder - The root folder to scan.
+ * @param {string} extension - The extension to match, including the dot (e.g. ".json").
+ * @returns {Promise<Array<{fullPath: string, relativePath: string, fileName: string}>>}
+ */
+async function findFilesByExtension(folder, extension) {
+    // Recursively read the directory (may throw — left to the caller to handle).
+    const entries = await fs.readdir(folder, { recursive: true, withFileTypes: true });
+
+    // Keep only files with the requested extension, resolving each path.
+    const files = [];
+    const wantedExtension = extension.toLowerCase();
+
+    for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.toLowerCase().endsWith(wantedExtension)) {
+            continue;
+        }
+
+        // Node provides parentPath (newer) or path (older) on Dirent.
+        const directory = entry.parentPath || entry.path || folder;
+        const fullPath = path.join(directory, entry.name);
+        files.push({
+            fullPath,
+            relativePath: path.relative(folder, fullPath),
+            fileName: entry.name
+        });
+    }
+
+    return files;
+}
+
+/**
+ * Returns the path of the persisted settings file beside the app.
+ *
+ * @returns {string} The absolute settings.json path.
+ */
+function getSettingsPath() {
+    // Resolve the root the app keeps its own data beside: packaged → the folder that holds the
+    // executable (portable, writable); dev → the project root, so running from source writes locally.
+    const getDataRoot = () => app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath();
+
+    // settings.json lives in a private .userdata folder at the data root.
+    return path.join(getDataRoot(), '.userdata', 'settings.json');
+}
+
+/**
+ * Sums a numeric attribute across all <testsuite ...> opening tags.
+ *
+ * Behavior:
+ * - Scans for each `<testsuite ... attribute="N" ...>` and totals the values.
+ *
+ * @param {string} xml - The JUnit XML text.
+ * @param {string} attribute - The attribute name to total (e.g. "tests").
+ * @returns {number} The summed value across all suites.
+ */
+function getSuiteAttributeTotal(xml, attribute) {
+    // Match the attribute on every <testsuite> opening tag and total the values.
+    const pattern = new RegExp(String.raw`<testsuite\b[^>]*\b${attribute}\s*=\s*"([\d.]+)"`, 'gi');
+    let total = 0;
+    let match;
+
+    while ((match = pattern.exec(xml)) !== null) {
+        total += Number(match[1]) || 0;
+    }
+
+    return total;
+}
+
+/**
  * Builds and installs the application menu.
  *
  * Behavior:
@@ -13,7 +88,7 @@ const allure = require('./allure-backend');
  *
  * @returns {void}
  */
-function buildMenu() {
+function initializeMenu() {
     // Relay a File-menu action to the owning window's renderer.
     const sendMenuAction = (menuItem, window, action) => {
         if (window) {
@@ -58,86 +133,6 @@ function buildMenu() {
 
     // Install the assembled menu as the application menu.
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
-/**
- * Recursively lists files under a folder matching a file extension.
- *
- * Behavior:
- * - Walks the folder recursively and keeps only files with the given extension
- *   (case-insensitive). Handles the Dirent parentPath/path naming difference.
- * - Throws when the folder can't be read, so callers can map it to an error result.
- *
- * @param {string} folder - The root folder to scan.
- * @param {string} extension - The extension to match, including the dot (e.g. ".json").
- * @returns {Promise<Array<{fullPath: string, relativePath: string, fileName: string}>>}
- */
-async function findFilesByExtension(folder, extension) {
-    // Recursively read the directory (may throw — left to the caller to handle).
-    const entries = await fs.readdir(folder, { recursive: true, withFileTypes: true });
-
-    // Keep only files with the requested extension, resolving each path.
-    const files = [];
-    const wantedExtension = extension.toLowerCase();
-    for (const entry of entries) {
-        if (!entry.isFile() || !entry.name.toLowerCase().endsWith(wantedExtension)) {
-            continue;
-        }
-        // Node provides parentPath (newer) or path (older) on Dirent.
-        const directory = entry.parentPath || entry.path || folder;
-        const fullPath = path.join(directory, entry.name);
-        files.push({
-            fullPath,
-            relativePath: path.relative(folder, fullPath),
-            fileName: entry.name
-        });
-    }
-    return files;
-}
-
-/**
- * Returns the root directory the app keeps its own data beside.
- *
- * Behavior:
- * - Packaged: the folder that holds the executable (a portable, writable layout).
- * - Development: the project root, so running from source writes locally too.
- *
- * @returns {string} The absolute data-root directory.
- */
-function getDataRoot() {
-    // Keep state next to the app (portable) rather than in the OS user profile.
-    return app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath();
-}
-
-/**
- * Returns the path of the persisted settings file beside the app.
- *
- * @returns {string} The absolute settings.json path.
- */
-function getSettingsPath() {
-    // settings.json lives in a private .userdata folder at the data root.
-    return path.join(getDataRoot(), '.userdata', 'settings.json');
-}
-
-/**
- * Sums a numeric attribute across all <testsuite ...> opening tags.
- *
- * Behavior:
- * - Scans for each `<testsuite ... attribute="N" ...>` and totals the values.
- *
- * @param {string} xml - The JUnit XML text.
- * @param {string} attribute - The attribute name to total (e.g. "tests").
- * @returns {number} The summed value across all suites.
- */
-function getSuiteAttributeTotal(xml, attribute) {
-    // Match the attribute on every <testsuite> opening tag and total the values.
-    const pattern = new RegExp(String.raw`<testsuite\b[^>]*\b${attribute}\s*=\s*"([\d.]+)"`, 'gi');
-    let total = 0;
-    let match;
-    while ((match = pattern.exec(xml)) !== null) {
-        total += Number(match[1]) || 0;
-    }
-    return total;
 }
 
 /**
@@ -194,7 +189,7 @@ function openWindowOnActivate() {
  */
 function startApplication() {
     // Install the application menu, then open the main window.
-    buildMenu();
+    initializeMenu();
     newMainWindow();
 }
 
@@ -247,8 +242,8 @@ ipcMain.handle('pytest:invokeTests', (event, args = {}) =>
         }
     }));
 
-// Cancel a running pytest invocation by its run id.
-ipcMain.handle('pytest:cancelRun', (_event, runId) => pytest.cancelRun(runId));
+// Stop a running pytest invocation by its run id.
+ipcMain.handle('pytest:stopRun', (_event, runId) => pytest.stopRun(runId));
 
 /* ===== Allure backend ===== */
 
@@ -274,12 +269,15 @@ ipcMain.handle('g4:listPlans', async (_event, folderPath) => {
 
     // Parse each file, keeping only valid plan objects.
     const plans = [];
+
     for (const file of files) {
         try {
             const plan = JSON.parse(await fs.readFile(file.fullPath, 'utf8'));
+
             if (!testPlanObject(plan)) {
                 continue;
             }
+
             plans.push({
                 path: file.fullPath,
                 relativePath: file.relativePath,
@@ -314,24 +312,37 @@ ipcMain.handle('g4:listReports', async (_event, folderPath) => {
 
     // Keep only JUnit-style XML and summarize each report's counts.
     const reports = [];
+
     for (const file of files) {
         try {
             const xml = await fs.readFile(file.fullPath, 'utf8');
-            if (!/<testsuite\b/i.test(xml)) {
-                continue;   // only JUnit-style XML
+            const suitePattern = /<testsuite\b/i;
+
+            // Only JUnit-style XML carries a <testsuite> tag.
+            if (!suitePattern.test(xml)) {
+                continue;
             }
 
-            // Prefer the aggregate <testsuites> tag when present, else sum suites.
-            const root = /<testsuites\b[^>]*>/i.exec(xml);
+            // Prefer the aggregate <testsuites> tag when present, else sum the individual suites.
+            const rootPattern = /<testsuites\b[^>]*>/i;
+            const root = rootPattern.exec(xml);
+
+            // Reads one numeric attribute from the aggregate tag if present, else by summing suites.
             const getAttribute = (name) => {
-                if (root) {
-                    const match = new RegExp(String.raw`\b${name}\s*=\s*"([\d.]+)"`, 'i').exec(root[0]);
-                    if (match) {
-                        return Number(match[1]) || 0;
-                    }
+                if (!root) {
+                    return getSuiteAttributeTotal(xml, name);
                 }
-                return getSuiteAttributeTotal(xml, name);
+
+                const attributePattern = new RegExp(String.raw`\b${name}\s*=\s*"([\d.]+)"`, 'i');
+                const match = attributePattern.exec(root[0]);
+
+                if (!match) {
+                    return getSuiteAttributeTotal(xml, name);
+                }
+
+                return Number(match[1]) || 0;
             };
+
             const stat = await fs.stat(file.fullPath);
             reports.push({
                 path: file.fullPath,
@@ -363,6 +374,7 @@ ipcMain.handle('g4:loadPlan', async (event) => {
         properties: ['openFile'],
         filters: [{ name: 'JSON', extensions: ['json'] }]
     });
+
     if (result.canceled || result.filePaths.length === 0) {
         return { canceled: true };
     }
@@ -417,6 +429,7 @@ ipcMain.handle('g4:savePlan', async (event, plan, defaultName) => {
         defaultPath: defaultName || 'plan.json',
         filters: [{ name: 'JSON', extensions: ['json'] }]
     });
+
     if (result.canceled || !result.filePath) {
         return { canceled: true };
     }
@@ -464,6 +477,7 @@ ipcMain.handle('g4:selectTestsFolder', async () => {
     if (result.canceled || result.filePaths.length === 0) {
         return null;
     }
+
     return result.filePaths[0];
 });
 

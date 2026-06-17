@@ -1,0 +1,53 @@
+/* ===== Date-time picker parameters (theme-ready custom properties) ===== */
+/* Component-scoped variables map to the global theme so the visual layer
+   stays theme-ready. Only the few values with no global equivalent are literal. */
+:root {
+    /* Typography */
+    --dtp-font-family: var(--mono);
+
+    /* Shared border + popover surface */
+    --dtp-border-color: var(--border);
+    --dtp-popover-background: var(--bg-2);
+    --dtp-popover-border-color: var(--accent-dim);
+    --dtp-popover-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+
+    /* Trigger button */
+    --dtp-trigger-color: var(--text-faint);
+    --dtp-trigger-hover-color: var(--text);
+    --dtp-trigger-hover-background: var(--bg-3);
+    --dtp-trigger-active-color: var(--accent-bright);
+
+    /* Field input */
+    --dtp-input-background: var(--bg-1);
+    --dtp-input-color: var(--text);
+    --dtp-input-focus-border-color: var(--accent-dim);
+    --dtp-input-focus-ring: 0 0 0 3px var(--accent-glow);
+    --dtp-input-invalid-border-color: #5a1c26;
+
+    /* Stepper */
+    --dtp-spin-color: var(--text-faint);
+    --dtp-spin-hover-color: var(--accent-bright);
+    --dtp-spin-hover-background: var(--bg-3);
+    --dtp-spin-active-background: var(--bg-4);
+
+    /* Labels + separators */
+    --dtp-label-color: var(--text-faint);
+    --dtp-sep-color: var(--text-faint);
+
+    /* Action buttons */
+    --dtp-button-background: var(--bg-3);
+    --dtp-button-color: var(--text-dim);
+    --dtp-button-hover-color: var(--text);
+    --dtp-button-hover-border-color: var(--accent-dim);
+    --dtp-button-disabled-opacity: 0.4;
+
+    /* OK (primary) button */
+    --dtp-ok-background: var(--accent);
+    --dtp-ok-border-color: var(--accent);
+    --dtp-ok-color: #001321;
+    --dtp-ok-hover-background: var(--accent-bright);
+    --dtp-ok-hover-border-color: var(--accent-bright);
+
+    /* Validation message */
+    --dtp-message-color: var(--red);
+}

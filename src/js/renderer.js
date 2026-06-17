@@ -39,7 +39,7 @@ const state = {
 };
 
 /* Element lookup */
-const el = {};
+const elements = {};
 
 /*  Threaded context 
  * The single explicit state container passed to every function as `context`.
@@ -64,7 +64,7 @@ const runtime = {
 
 const context = {
     state,
-    el,
+    elements,
     runtime
 };
 
@@ -111,10 +111,10 @@ function findTest(id) {
 }
 
 /**
- * Populates the `el` cache with every element looked up by id.
+ * Populates the `elements` cache with every element looked up by id.
  *
  * Behavior:
- * - Resolves each known id via document.getElementById into the `el` map.
+ * - Resolves each known id via document.getElementById into the `elements` map.
  *
  * @returns {void}
  */
@@ -208,7 +208,7 @@ function getElements() {
         "edge-repo",
         "edge-console"
     ];
-    ids.forEach((id) => { el[id] = document.getElementById(id); });
+    ids.forEach((id) => { elements[id] = document.getElementById(id); });
 }
 
 /**
@@ -259,8 +259,8 @@ function writeLog(text, kind = '') {
 
     line.appendChild(time);
     line.appendChild(document.createTextNode(text));
-    el['console-body'].appendChild(line);
-    el['console-body'].scrollTop = el['console-body'].scrollHeight;
+    elements['console-body'].appendChild(line);
+    elements['console-body'].scrollTop = elements['console-body'].scrollHeight;
 
     // Surface an unread indicator when output arrives while collapsed.
     if (!state.consoleOpen) {
@@ -282,7 +282,7 @@ function switchConsole() {
     if (state.consoleOpen) {
         state.consoleUnread = false;
         // Jump to the latest output when opening.
-        el['console-body'].scrollTop = el['console-body'].scrollHeight;
+        elements['console-body'].scrollTop = elements['console-body'].scrollHeight;
     }
     showConsoleState();
     requestSave();
@@ -297,11 +297,11 @@ function switchConsole() {
  * @returns {void}
  */
 function showConsoleState() {
-    el['console-drawer'].hidden = !state.consoleOpen;
-    el['console-toggle'].classList.toggle('active', state.consoleOpen);
-    el['console-unread'].hidden = state.consoleOpen || !state.consoleUnread;
-    if (el['edge-console']) {
-        el['edge-console'].classList.toggle('visible', !state.consoleOpen);
+    elements['console-drawer'].hidden = !state.consoleOpen;
+    elements['console-toggle'].classList.toggle('active', state.consoleOpen);
+    elements['console-unread'].hidden = state.consoleOpen || !state.consoleUnread;
+    if (elements['edge-console']) {
+        elements['edge-console'].classList.toggle('visible', !state.consoleOpen);
     }
 }
 
@@ -311,7 +311,7 @@ function showConsoleState() {
  * @returns {void}
  */
 function clearConsole() {
-    el['console-body'].innerHTML = '';
+    elements['console-body'].innerHTML = '';
 }
 
 /**
@@ -323,7 +323,7 @@ function clearConsole() {
  * @returns {Promise<void>}
  */
 async function copyConsole() {
-    const text = el['console-body'].innerText;
+    const text = elements['console-body'].innerText;
     try {
         await navigator.clipboard.writeText(text);
         writeLog('Console output copied to clipboard.', 'muted');
@@ -351,26 +351,26 @@ async function copyConsole() {
  */
 function confirmDialog({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel' }) {
     return new Promise((resolve) => {
-        el['modal-title'].textContent = title;
-        el['modal-message'].textContent = message;
-        el['modal-input'].hidden = true;   // confirm dialogs have no text field
-        el['modal-confirm'].textContent = confirmLabel;
-        el['modal-cancel'].textContent = cancelLabel;
-        el['modal-overlay'].hidden = false;
-        el['modal-confirm'].focus();
+        elements['modal-title'].textContent = title;
+        elements['modal-message'].textContent = message;
+        elements['modal-input'].hidden = true;   // confirm dialogs have no text field
+        elements['modal-confirm'].textContent = confirmLabel;
+        elements['modal-cancel'].textContent = cancelLabel;
+        elements['modal-overlay'].hidden = false;
+        elements['modal-confirm'].focus();
 
         // Remove all handlers and hide the modal.
         const cleanup = () => {
-            el['modal-overlay'].hidden = true;
-            el['modal-confirm'].removeEventListener('click', onOk);
-            el['modal-cancel'].removeEventListener('click', onCancel);
-            el['modal-overlay'].removeEventListener('mousedown', onOverlay);
+            elements['modal-overlay'].hidden = true;
+            elements['modal-confirm'].removeEventListener('click', onOk);
+            elements['modal-cancel'].removeEventListener('click', onCancel);
+            elements['modal-overlay'].removeEventListener('mousedown', onOverlay);
             document.removeEventListener('keydown', onKey);
         };
         const onOk = () => { cleanup(); resolve(true); };
         const onCancel = () => { cleanup(); resolve(false); };
         const onOverlay = (event) => {
-            if (event.target === el['modal-overlay']) {
+            if (event.target === elements['modal-overlay']) {
                 onCancel();
             }
         };
@@ -382,9 +382,9 @@ function confirmDialog({ title, message, confirmLabel = 'Confirm', cancelLabel =
             }
         };
 
-        el['modal-confirm'].addEventListener('click', onOk);
-        el['modal-cancel'].addEventListener('click', onCancel);
-        el['modal-overlay'].addEventListener('mousedown', onOverlay);
+        elements['modal-confirm'].addEventListener('click', onOk);
+        elements['modal-cancel'].addEventListener('click', onCancel);
+        elements['modal-overlay'].addEventListener('mousedown', onOverlay);
         document.addEventListener('keydown', onKey);
     });
 }
@@ -408,24 +408,24 @@ function confirmDialog({ title, message, confirmLabel = 'Confirm', cancelLabel =
  */
 function promptDialog({ title, message = '', defaultValue = '', confirmLabel = 'Save', cancelLabel = 'Cancel' }) {
     return new Promise((resolve) => {
-        const input = el['modal-input'];
-        el['modal-title'].textContent = title;
-        el['modal-message'].textContent = message;
-        el['modal-confirm'].textContent = confirmLabel;
-        el['modal-cancel'].textContent = cancelLabel;
+        const input = elements['modal-input'];
+        elements['modal-title'].textContent = title;
+        elements['modal-message'].textContent = message;
+        elements['modal-confirm'].textContent = confirmLabel;
+        elements['modal-cancel'].textContent = cancelLabel;
         input.hidden = false;
         input.value = defaultValue;
-        el['modal-overlay'].hidden = false;
+        elements['modal-overlay'].hidden = false;
         input.focus();
         input.select();
 
         // Remove all handlers, hide the modal, and re-hide the input.
         const cleanup = () => {
-            el['modal-overlay'].hidden = true;
+            elements['modal-overlay'].hidden = true;
             input.hidden = true;
-            el['modal-confirm'].removeEventListener('click', onOk);
-            el['modal-cancel'].removeEventListener('click', onCancel);
-            el['modal-overlay'].removeEventListener('mousedown', onOverlay);
+            elements['modal-confirm'].removeEventListener('click', onOk);
+            elements['modal-cancel'].removeEventListener('click', onCancel);
+            elements['modal-overlay'].removeEventListener('mousedown', onOverlay);
             document.removeEventListener('keydown', onKey);
         };
         const onOk = () => {
@@ -438,7 +438,7 @@ function promptDialog({ title, message = '', defaultValue = '', confirmLabel = '
         };
         const onCancel = () => { cleanup(); resolve(null); };
         const onOverlay = (event) => {
-            if (event.target === el['modal-overlay']) {
+            if (event.target === elements['modal-overlay']) {
                 onCancel();
             }
         };
@@ -450,9 +450,9 @@ function promptDialog({ title, message = '', defaultValue = '', confirmLabel = '
             }
         };
 
-        el['modal-confirm'].addEventListener('click', onOk);
-        el['modal-cancel'].addEventListener('click', onCancel);
-        el['modal-overlay'].addEventListener('mousedown', onOverlay);
+        elements['modal-confirm'].addEventListener('click', onOk);
+        elements['modal-cancel'].addEventListener('click', onCancel);
+        elements['modal-overlay'].addEventListener('mousedown', onOverlay);
         document.addEventListener('keydown', onKey);
     });
 }
@@ -528,8 +528,8 @@ function getVisibleTests() {
  */
 function setStatus(status) {
     state.status = status;
-    el['status-pill'].className = `status-pill status-${status}`;
-    el['status-text'].textContent = STATUS_LABEL[status] || status;
+    elements['status-pill'].className = `status-pill status-${status}`;
+    elements['status-text'].textContent = STATUS_LABEL[status] || status;
 }
 
 /**
@@ -572,7 +572,7 @@ function showApp() {
  */
 function showStatusbar() {
     const label = STATUS_LABEL[state.status] || state.status;
-    el['statusbar-info'].innerHTML =
+    elements['statusbar-info'].innerHTML =
         `${label} &bull; <strong>${state.tests.length}</strong> tests`;
 }
 
@@ -582,8 +582,8 @@ function showStatusbar() {
  * @returns {void}
  */
 function showFolder() {
-    el['header-folder-path'].textContent = state.folderPath || 'No folder selected';
-    el['btn-select-folder'].title = state.folderPath
+    elements['header-folder-path'].textContent = state.folderPath || 'No folder selected';
+    elements['btn-select-folder'].title = state.folderPath
         ? `Tests folder: ${state.folderPath}`
         : 'No folder selected';
 }
@@ -694,8 +694,8 @@ async function updateInterpreters(preferPath) {
  * @returns {void}
  */
 function showInterpreter() {
-    const label = el['interp-trigger-label'];
-    el['interp-trigger'].disabled = !state.folderPath || state.interpreterScanning;
+    const label = elements['interp-trigger-label'];
+    elements['interp-trigger'].disabled = !state.folderPath || state.interpreterScanning;
 
     if (!state.folderPath) {
         label.textContent = 'Select a folder first';
@@ -706,14 +706,14 @@ function showInterpreter() {
     } else {
         label.textContent = 'No interpreter found — Browse…';
     }
-    el['interp-trigger'].title = state.interpreter ? state.interpreter.path : '';
+    elements['interp-trigger'].title = state.interpreter ? state.interpreter.path : '';
     if (state.interpreterPanelOpen) {
-        buildInterpreterOptions();
+        showInterpreterOptions();
     }
 }
 
 /**
- * Builds the interpreter dropdown's option rows.
+ * Renders the interpreter dropdown's option rows.
  *
  * Behavior:
  * - Shows an empty/scanning placeholder when there are no interpreters.
@@ -722,8 +722,8 @@ function showInterpreter() {
  *
  * @returns {void}
  */
-function buildInterpreterOptions() {
-    const box = el['interp-options'];
+function showInterpreterOptions() {
+    const box = elements['interp-options'];
     box.innerHTML = '';
 
     if (state.interpreters.length === 0) {
@@ -814,9 +814,9 @@ function openInterpreterPanel() {
         return;
     }
     state.interpreterPanelOpen = true;
-    el['interp-panel'].hidden = false;
-    el['interp-trigger'].classList.add('open');
-    buildInterpreterOptions();
+    elements['interp-panel'].hidden = false;
+    elements['interp-trigger'].classList.add('open');
+    showInterpreterOptions();
     setInterpreterPanelPosition();
 
     document.addEventListener('mousedown', closeInterpreterPanelOnOutside);
@@ -831,8 +831,8 @@ function openInterpreterPanel() {
  */
 function closeInterpreterPanel() {
     state.interpreterPanelOpen = false;
-    el['interp-panel'].hidden = true;
-    el['interp-trigger'].classList.remove('open');
+    elements['interp-panel'].hidden = true;
+    elements['interp-trigger'].classList.remove('open');
 
     document.removeEventListener('mousedown', closeInterpreterPanelOnOutside);
     document.removeEventListener('keydown', closeInterpreterPanelOnEscape);
@@ -858,8 +858,8 @@ function switchInterpreterPanel() {
  * @returns {void}
  */
 function setInterpreterPanelPosition() {
-    const rect = el['interp-trigger'].getBoundingClientRect();
-    const panel = el['interp-panel'];
+    const rect = elements['interp-trigger'].getBoundingClientRect();
+    const panel = elements['interp-panel'];
     panel.style.width = `${rect.width}px`;
     panel.style.left = `${rect.left}px`;
     panel.style.top = `${rect.bottom + 4}px`;
@@ -872,7 +872,7 @@ function setInterpreterPanelPosition() {
  * @returns {void}
  */
 function closeInterpreterPanelOnOutside(event) {
-    if (!el['interp-panel'].contains(event.target) && !el['interp-trigger'].contains(event.target)) {
+    if (!elements['interp-panel'].contains(event.target) && !elements['interp-trigger'].contains(event.target)) {
         closeInterpreterPanel();
     }
 }
@@ -928,8 +928,8 @@ function showMarkTrigger() {
 
     const messageText = count === 0 ? 'All marks' : `${count} selected`;
 
-    el['mark-trigger'].disabled = !hasMarks;
-    el['mark-trigger-label'].textContent = hasMarks
+    elements['mark-trigger'].disabled = !hasMarks;
+    elements['mark-trigger-label'].textContent = hasMarks
         ? messageText
         : 'No marks yet';
 }
@@ -948,21 +948,21 @@ function getPanelMarks() {
 }
 
 /**
- * Builds the mark dropdown's option rows (on open and on search change).
+ * Renders the mark dropdown's option rows (on open and on search change).
  *
  * @returns {void}
  */
-function buildMarkOptions() {
+function showMarkOptions() {
     const counts = getMarkCounts();
     const marks = getPanelMarks();
 
-    el['mark-options'].innerHTML = '';
+    elements['mark-options'].innerHTML = '';
 
     if (marks.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'mark-options-empty';
         empty.textContent = counts.size === 0 ? 'No marks discovered.' : 'No marks match.';
-        el['mark-options'].appendChild(empty);
+        elements['mark-options'].appendChild(empty);
         return;
     }
 
@@ -977,7 +977,7 @@ function buildMarkOptions() {
             `<span class="mark-option-count">${counts.get(mark)}</span>`;
         row.querySelector('.mark-option-name').textContent = mark;
         row.querySelector('input').addEventListener('change', () => switchMark(mark));
-        el['mark-options'].appendChild(row);
+        elements['mark-options'].appendChild(row);
     });
 }
 
@@ -987,7 +987,7 @@ function buildMarkOptions() {
  * @returns {void}
  */
 function updateMarkOptions() {
-    el['mark-options'].querySelectorAll('.mark-option').forEach((row) => {
+    elements['mark-options'].querySelectorAll('.mark-option').forEach((row) => {
         const checked = state.selectedMarks.has(row.dataset.mark);
         row.classList.toggle('checked', checked);
         const box = row.querySelector('input');
@@ -1020,18 +1020,18 @@ function switchMark(mark) {
 function openMarkPanel() {
     state.markPanelOpen = true;
     state.markSearch = '';
-    el['mark-search'].value = '';
-    el['mark-panel'].hidden = false;
-    el['mark-trigger'].classList.add('open');
-    buildMarkOptions();
+    elements['mark-search'].value = '';
+    elements['mark-panel'].hidden = false;
+    elements['mark-trigger'].classList.add('open');
+    showMarkOptions();
     setMarkPanelPosition();
-    el['mark-search'].focus();
+    elements['mark-search'].focus();
 
     document.addEventListener('mousedown', closeMarkPanelOnOutside);
     document.addEventListener('keydown', closeMarkPanelOnEscape);
     window.addEventListener('resize', setMarkPanelPosition);
-    if (el['sidebar']) {
-        el['sidebar'].addEventListener('scroll', setMarkPanelPosition);
+    if (elements['sidebar']) {
+        elements['sidebar'].addEventListener('scroll', setMarkPanelPosition);
     }
 }
 
@@ -1042,14 +1042,14 @@ function openMarkPanel() {
  */
 function closeMarkPanel() {
     state.markPanelOpen = false;
-    el['mark-panel'].hidden = true;
-    el['mark-trigger'].classList.remove('open');
+    elements['mark-panel'].hidden = true;
+    elements['mark-trigger'].classList.remove('open');
 
     document.removeEventListener('mousedown', closeMarkPanelOnOutside);
     document.removeEventListener('keydown', closeMarkPanelOnEscape);
     window.removeEventListener('resize', setMarkPanelPosition);
-    if (el['sidebar']) {
-        el['sidebar'].removeEventListener('scroll', setMarkPanelPosition);
+    if (elements['sidebar']) {
+        elements['sidebar'].removeEventListener('scroll', setMarkPanelPosition);
     }
 }
 
@@ -1072,8 +1072,8 @@ function switchMarkPanel() {
  * @returns {void}
  */
 function setMarkPanelPosition() {
-    const rect = el['mark-trigger'].getBoundingClientRect();
-    const panel = el['mark-panel'];
+    const rect = elements['mark-trigger'].getBoundingClientRect();
+    const panel = elements['mark-panel'];
     panel.style.width = `${rect.width}px`;
     panel.style.left = `${rect.left}px`;
 
@@ -1094,7 +1094,7 @@ function setMarkPanelPosition() {
  * @returns {void}
  */
 function closeMarkPanelOnOutside(event) {
-    if (!el['mark-panel'].contains(event.target) && !el['mark-trigger'].contains(event.target)) {
+    if (!elements['mark-panel'].contains(event.target) && !elements['mark-trigger'].contains(event.target)) {
         closeMarkPanel();
     }
 }
@@ -1117,10 +1117,10 @@ function closeMarkPanelOnEscape(event) {
  * @returns {void}
  */
 function showCounts() {
-    el['count-total'].textContent = state.tests.length;
-    el['count-visible'].textContent = getVisibleTests().length;
-    el['count-plan'].textContent = state.plan.length;
-    el['count-checked'].textContent = state.plan.filter((item) => item.checked).length;
+    elements['count-total'].textContent = state.tests.length;
+    elements['count-visible'].textContent = getVisibleTests().length;
+    elements['count-plan'].textContent = state.plan.length;
+    elements['count-checked'].textContent = state.plan.filter((item) => item.checked).length;
 }
 
 /**
@@ -1143,7 +1143,7 @@ function writeEmptyState(icon, title, subtitle) {
 /* ===== Testing Tree (file-path tree, drag source) ===== */
 
 /**
- * Builds a nested tree from each visible test's file path.
+ * Creates a nested tree from each visible test's file path.
  *
  * Behavior:
  * - Branch nodes are directories/files; leaf entries are the tests on the file node.
@@ -1151,7 +1151,7 @@ function writeEmptyState(icon, title, subtitle) {
  * @param {Array<object>} tests - The visible tests.
  * @returns {object} The synthetic root node.
  */
-function buildFileTree(tests) {
+function newFileTree(tests) {
     const root = { name: '', path: '', children: new Map(), tests: [] };
     tests.forEach((test) => {
         const parts = (test.file || 'unknown').split('/').filter(Boolean);
@@ -1198,7 +1198,7 @@ function getNodeTestIds(node) {
  * @returns {void}
  */
 function showTree() {
-    const list = el['tree-list'];
+    const list = elements['tree-list'];
 
     if (!state.folderPath) {
         list.innerHTML = writeEmptyState(FOLDER_ICON, 'No folder selected',
@@ -1219,7 +1219,7 @@ function showTree() {
     }
 
     list.innerHTML = '';
-    const root = buildFileTree(visible);
+    const root = newFileTree(visible);
     getSortedChildren(root).forEach((child) => list.appendChild(showTreeNode(child, 0)));
     root.tests.forEach((test) => list.appendChild(showTreeLeaf(test, 0)));
 }
@@ -1319,9 +1319,9 @@ function enableTreeDrag(rowElement, ids, label) {
  */
 function showPlan() {
     // Plan-level toggle only ("Parallel Tests").
-    setSwitch(el['btn-parallel-plan'], state.planParallel);
+    setSwitch(elements['btn-parallel-plan'], state.planParallel);
 
-    const list = el['plan-list'];
+    const list = elements['plan-list'];
     list.innerHTML = '';
 
     if (state.plan.length === 0) {
@@ -1538,11 +1538,11 @@ async function clearPlan() {
 }
 
 /**
- * Builds a rich, portable snapshot of the current plan + context.
+ * Creates a rich, portable snapshot of the current plan + context.
  *
  * @returns {object} The serializable g4-pytest-plan object.
  */
-function buildPlanJson() {
+function newPlanJson() {
     return {
         type: 'g4-pytest-plan',
         version: 1,
@@ -1579,7 +1579,7 @@ function getDefaultPlanName() {
  * @returns {Promise<void>}
  */
 async function savePlan() {
-    const data = buildPlanJson();
+    const data = newPlanJson();
     const result = await globalThis.g4.savePlan(data, `${getDefaultPlanName()}.json`);
     if (!result || result.canceled) {
         writeLog('Save plan canceled.', 'muted');
@@ -1678,7 +1678,7 @@ async function savePlanToRepo() {
         fileName += '.json';
     }
 
-    const result = await globalThis.g4.savePlanToFolder(buildPlanJson(), folder, fileName);
+    const result = await globalThis.g4.savePlanToFolder(newPlanJson(), folder, fileName);
     if (!result || result.error) {
         writeLog(`Save to repository failed: ${(result?.error) || 'unknown error'}`, 'fail');
         return;
@@ -1842,16 +1842,16 @@ async function loadPlanFromRepo(filePath) {
  * @returns {void}
  */
 function showRepo() {
-    el['repo-folder'].textContent = state.repoFolderPath || 'No folder selected';
-    el['btn-select-plans-folder'].title = state.repoFolderPath
+    elements['repo-folder'].textContent = state.repoFolderPath || 'No folder selected';
+    elements['btn-select-plans-folder'].title = state.repoFolderPath
         ? `Plans folder: ${state.repoFolderPath}`
         : 'No folder selected';
-    el['btn-refresh-plans'].disabled = !state.repoFolderPath;
+    elements['btn-refresh-plans'].disabled = !state.repoFolderPath;
 
-    el['btn-append-toggle'].classList.toggle('on', state.appendMode);
-    el['btn-append-toggle'].setAttribute('aria-checked', state.appendMode ? 'true' : 'false');
+    elements['btn-append-toggle'].classList.toggle('on', state.appendMode);
+    elements['btn-append-toggle'].setAttribute('aria-checked', state.appendMode ? 'true' : 'false');
 
-    const list = el['repo-list'];
+    const list = elements['repo-list'];
     if (!state.repoFolderPath) {
         list.innerHTML = writeEmptyState(FOLDER_ICON, 'No plans folder',
             'Select a folder to list saved test plans.');
@@ -1949,19 +1949,19 @@ async function updateReports() {
  * @returns {void}
  */
 function showReports() {
-    el['reports-folder'].textContent = state.reportsFolderPath || 'No folder selected';
-    el['btn-select-reports-folder'].title = state.reportsFolderPath
+    elements['reports-folder'].textContent = state.reportsFolderPath || 'No folder selected';
+    elements['btn-select-reports-folder'].title = state.reportsFolderPath
         ? `Reports folder: ${state.reportsFolderPath}`
         : 'No folder selected';
-    el['btn-refresh-reports'].disabled = !state.reportsFolderPath;
+    elements['btn-refresh-reports'].disabled = !state.reportsFolderPath;
 
-    el['btn-reports-append-toggle'].classList.toggle('on', state.reportsAppendMode);
-    el['btn-reports-append-toggle'].setAttribute('aria-checked', state.reportsAppendMode ? 'true' : 'false');
+    elements['btn-reports-append-toggle'].classList.toggle('on', state.reportsAppendMode);
+    elements['btn-reports-append-toggle'].setAttribute('aria-checked', state.reportsAppendMode ? 'true' : 'false');
 
     // Keep the date filter input in sync with state (its Clear lives in the picker).
-    el['report-date-filter'].value = state.reportDateFilter;
+    elements['report-date-filter'].value = state.reportDateFilter;
 
-    const list = el['reports-list'];
+    const list = elements['reports-list'];
     if (!state.reportsFolderPath) {
         list.innerHTML = writeEmptyState(FOLDER_ICON, 'No reports folder',
             'Select a folder to list JUnit XML reports.');
@@ -2014,7 +2014,7 @@ function getReportFilterTime(value) {
  * @returns {void}
  */
 function setReportDateFilter() {
-    state.reportDateFilter = el['report-date-filter'].value;
+    state.reportDateFilter = elements['report-date-filter'].value;
     showApp();
 }
 
@@ -2038,17 +2038,17 @@ function getDefaultAllureFolder() {
  */
 function showAllure() {
     const folder = state.allureFolderPath || getDefaultAllureFolder();
-    el['allure-folder'].textContent = folder || 'No folder selected';
-    el['btn-select-allure-folder'].title = folder
+    elements['allure-folder'].textContent = folder || 'No folder selected';
+    elements['btn-select-allure-folder'].title = folder
         ? `Allure results folder: ${folder}`
         : 'No folder selected';
-    el['btn-open-allure'].disabled = !folder;
+    elements['btn-open-allure'].disabled = !folder;
 
-    el['btn-allure-toggle'].classList.toggle('on', state.allureEnabled);
-    el['btn-allure-toggle'].setAttribute('aria-checked', state.allureEnabled ? 'true' : 'false');
+    elements['btn-allure-toggle'].classList.toggle('on', state.allureEnabled);
+    elements['btn-allure-toggle'].setAttribute('aria-checked', state.allureEnabled ? 'true' : 'false');
 
-    el['btn-allure-browser-toggle'].classList.toggle('on', state.allureOpenInBrowser);
-    el['btn-allure-browser-toggle'].setAttribute('aria-checked', state.allureOpenInBrowser ? 'true' : 'false');
+    elements['btn-allure-browser-toggle'].classList.toggle('on', state.allureOpenInBrowser);
+    elements['btn-allure-browser-toggle'].setAttribute('aria-checked', state.allureOpenInBrowser ? 'true' : 'false');
 }
 
 /**
@@ -2105,7 +2105,7 @@ async function openAllure() {
 
     const inBrowser = state.allureOpenInBrowser;
     writeLog(`Opening Allure report from ${folder}${inBrowser ? ' in your browser' : ''}…`, 'info');
-    el['btn-open-allure'].disabled = true;
+    elements['btn-open-allure'].disabled = true;
     const result = inBrowser
         ? await globalThis.allureBackend.serve(folder)
         : await globalThis.allureBackend.openInApp(folder);
@@ -2349,23 +2349,23 @@ async function loadReportIntoPlan(filePath) {
  * @returns {void}
  */
 function showReportViewer(name, parsed) {
-    el['report-name'].textContent = name;
+    elements['report-name'].textContent = name;
     const tally = parsed.tally;
-    el['report-summary'].innerHTML =
+    elements['report-summary'].innerHTML =
         `<span><strong>${parsed.cases.length}</strong>tests</span>` +
         `<span class="pass"><strong>${tally.passed}</strong>passed</span>` +
         `<span class="fail"><strong>${tally.failed + tally.error}</strong>failed</span>` +
         `<span class="skip"><strong>${tally.skipped}</strong>skipped</span>` +
         `<span><strong>${parsed.time.toFixed(2)}</strong>s</span>`;
 
-    const cases = el['report-cases'];
+    const cases = elements['report-cases'];
     cases.innerHTML = '';
     if (parsed.cases.length === 0) {
         cases.innerHTML = '<div class="report-empty">No test cases in this report.</div>';
     } else {
         parsed.cases.forEach((testCase) => cases.appendChild(showReportCase(testCase)));
     }
-    el['report-overlay'].hidden = false;
+    elements['report-overlay'].hidden = false;
     document.addEventListener('keydown', closeReportOnEscape);
 }
 
@@ -2416,7 +2416,7 @@ function showReportCase(testCase) {
  * @returns {void}
  */
 function closeReportViewer() {
-    el['report-overlay'].hidden = true;
+    elements['report-overlay'].hidden = true;
     document.removeEventListener('keydown', closeReportOnEscape);
 }
 
@@ -2482,12 +2482,12 @@ function openReportsSection() {
 function showAccordion() {
     // Reflect each section's collapsed state.
     ACC_SECTIONS.forEach((id) => {
-        el[`acc-${id}`].classList.toggle('collapsed', state.collapsedSections.has(id));
+        elements[`acc-${id}`].classList.toggle('collapsed', state.collapsedSections.has(id));
     });
     // A sash is usable only when both of its DOM neighbors are open.
     const isOpen = (id) => !state.collapsedSections.has(id);
-    el['acc-resizer-1'].classList.toggle('visible', isOpen('plans') && isOpen('reports'));
-    el['acc-resizer-2'].classList.toggle('visible', isOpen('reports') && isOpen('allure'));
+    elements['acc-resizer-1'].classList.toggle('visible', isOpen('plans') && isOpen('reports'));
+    elements['acc-resizer-2'].classList.toggle('visible', isOpen('reports') && isOpen('allure'));
     updateAccordionLayout();
 }
 
@@ -2510,7 +2510,7 @@ const ACC_MIN_OPEN = 120;  // content-safe min for an expanded section (rest scr
  * @returns {void}
  */
 function updateAccordionLayout() {
-    const panelHeight = el['repo'].clientHeight;
+    const panelHeight = elements['repo'].clientHeight;
     if (panelHeight <= 0) {
         return;                       // panel hidden/zero-height → skip
     }
@@ -2539,7 +2539,7 @@ function updateAccordionLayout() {
         openIds.forEach((id, index) => { heights[id] = shares[index]; });
     }
 
-    ACC_SECTIONS.forEach((id) => { el[`acc-${id}`].style.flexBasis = `${heights[id]}px`; });
+    ACC_SECTIONS.forEach((id) => { elements[`acc-${id}`].style.flexBasis = `${heights[id]}px`; });
 }
 
 /**
@@ -2549,7 +2549,7 @@ function updateAccordionLayout() {
  * @returns {number} The target index (0..rows.length).
  */
 function getPlanDropIndex(clientY) {
-    const rows = [...el['plan-list'].querySelectorAll('.plan-row')];
+    const rows = [...elements['plan-list'].querySelectorAll('.plan-row')];
     for (let index = 0; index < rows.length; index++) {
         const rect = rows[index].getBoundingClientRect();
         if (clientY < rect.top + rect.height / 2) {
@@ -2565,8 +2565,8 @@ function getPlanDropIndex(clientY) {
  * @returns {void}
  */
 function clearPlanDropMarkers() {
-    el['plan-list'].classList.remove('drag-over');
-    el['plan-list'].querySelectorAll('.plan-row')
+    elements['plan-list'].classList.remove('drag-over');
+    elements['plan-list'].querySelectorAll('.plan-row')
         .forEach((row) => row.classList.remove('drop-before', 'drop-after'));
 }
 
@@ -2581,7 +2581,7 @@ function showPlanDropMarker(event) {
         return;
     }
     event.preventDefault();
-    el['plan-list'].classList.add('drag-over');
+    elements['plan-list'].classList.add('drag-over');
 
     // A dropped plan file / scheduled run / report loads a whole plan — no row markers.
     if (runtime.dragPayload.kind === 'planFile' || runtime.dragPayload.kind === 'schedulePlan'
@@ -2591,7 +2591,7 @@ function showPlanDropMarker(event) {
     }
 
     event.dataTransfer.dropEffect = runtime.dragPayload.kind === 'plan' ? 'move' : 'copy';
-    const rows = [...el['plan-list'].querySelectorAll('.plan-row')];
+    const rows = [...elements['plan-list'].querySelectorAll('.plan-row')];
     rows.forEach((row) => row.classList.remove('drop-before', 'drop-after'));
     const index = getPlanDropIndex(event.clientY);
     if (rows.length) {
@@ -2677,9 +2677,9 @@ function setSwitch(button, isOn) {
  */
 function showSchedules() {
     // Schedule-level toggle only ("Parallel Runs").
-    setSwitch(el['btn-parallel-toggle'], state.parallelMode);
+    setSwitch(elements['btn-parallel-toggle'], state.parallelMode);
 
-    const list = el['schedule-list'];
+    const list = elements['schedule-list'];
     list.innerHTML = '';
     [...state.scheduledRuns]
         .sort((left, right) => left.runAt - right.runAt)
@@ -2756,17 +2756,17 @@ function showButtons() {
     const running = state.status === 'running';
     const hasFolder = !!state.folderPath;
     const hasChecked = getCheckedPlanItems().length > 0;
-    const validFuture = testFutureDateTime(el['input-schedule'].value);
+    const validFuture = testFutureDateTime(elements['input-schedule'].value);
     const scheduleFull = state.scheduledRuns.length >= MAX_SCHEDULES;
 
-    el['btn-discover'].disabled = !hasFolder || !state.interpreter || state.interpreterScanning || running;
-    el['btn-run'].disabled = !hasChecked || running;
-    el['btn-clear-plan'].disabled = state.plan.length === 0 || running;
-    el['btn-export-plan'].disabled = state.plan.length === 0;
-    el['btn-save-plan-repo'].disabled = state.plan.length === 0;
-    el['btn-clear-tree'].disabled = state.tests.length === 0 || running;
-    el['btn-schedule'].disabled = !hasFolder || !hasChecked || !validFuture || scheduleFull;
-    el['btn-stop'].disabled = runtime.activeRunIds.size === 0;
+    elements['btn-discover'].disabled = !hasFolder || !state.interpreter || state.interpreterScanning || running;
+    elements['btn-run'].disabled = !hasChecked || running;
+    elements['btn-clear-plan'].disabled = state.plan.length === 0 || running;
+    elements['btn-export-plan'].disabled = state.plan.length === 0;
+    elements['btn-save-plan-repo'].disabled = state.plan.length === 0;
+    elements['btn-clear-tree'].disabled = state.tests.length === 0 || running;
+    elements['btn-schedule'].disabled = !hasFolder || !hasChecked || !validFuture || scheduleFull;
+    elements['btn-stop'].disabled = runtime.activeRunIds.size === 0;
 }
 
 /* ===== Date helpers ===== */
@@ -2820,7 +2820,7 @@ function setPlanStatus(uid, status) {
  * @returns {void}
  */
 function showPlanRowInView(uid) {
-    const row = el['plan-list'].querySelector(`.plan-row[data-uid="${uid}"]`);
+    const row = elements['plan-list'].querySelector(`.plan-row[data-uid="${uid}"]`);
     if (row) {
         row.scrollIntoView({ block: 'nearest' });
     }
@@ -2864,7 +2864,7 @@ async function startDiscovery() {
     if (!state.folderPath) {
         return;
     }
-    state.expression = el['input-expression'].value.trim();
+    state.expression = elements['input-expression'].value.trim();
     setStatus('discovering');
     showButtons();
 
@@ -2887,7 +2887,7 @@ async function startDiscovery() {
     state.selectedMarks.clear();
     state.collapsedNodes.clear();
     state.filterText = '';
-    el['input-filter'].value = '';
+    elements['input-filter'].value = '';
 
     if (result.error) {
         state.tests = [];
@@ -3076,7 +3076,7 @@ function stopRuns() {
         return;
     }
     writeLog('Stopping run(s)…', 'warn');
-    runtime.activeRunIds.forEach((runId) => testClient.cancelRun(runId));
+    runtime.activeRunIds.forEach((runId) => testClient.stopRun(runId));
 }
 
 /* ===== Run manager: tracks concurrency, status, and the queue ===== */
@@ -3206,7 +3206,7 @@ function copyRunItems(plan) {
  * @returns {void}
  */
 function addScheduledRun() {
-    const value = el['input-schedule'].value;
+    const value = elements['input-schedule'].value;
     const plan = copyCheckedPlan();
     if (!testFutureDateTime(value) || plan.length === 0 ||
         state.scheduledRuns.length >= MAX_SCHEDULES) {
@@ -3380,14 +3380,14 @@ function updateBodyGrid() {
     const sidebarTrack = state.showSidebar ? `${runtime.uiSidebarW}px 5px` : '0px 0px';
     const repoTrack = state.showRepo ? `5px ${runtime.uiRepoW}px` : '0px 0px';
     document.querySelector('.body').style.gridTemplateColumns = `${sidebarTrack} 1fr ${repoTrack}`;
-    el['sidebar'].classList.toggle('collapsed', !state.showSidebar);
-    el['repo'].classList.toggle('collapsed', !state.showRepo);
+    elements['sidebar'].classList.toggle('collapsed', !state.showSidebar);
+    elements['repo'].classList.toggle('collapsed', !state.showRepo);
     // Edge handles appear only while their panel is collapsed.
-    if (el['edge-sidebar']) {
-        el['edge-sidebar'].classList.toggle('visible', !state.showSidebar);
+    if (elements['edge-sidebar']) {
+        elements['edge-sidebar'].classList.toggle('visible', !state.showSidebar);
     }
-    if (el['edge-repo']) {
-        el['edge-repo'].classList.toggle('visible', !state.showRepo);
+    if (elements['edge-repo']) {
+        elements['edge-repo'].classList.toggle('visible', !state.showRepo);
     }
     // The split-area width just changed → re-enforce the Tree/Plan 1/3 minimum.
     updateSplitGrid();
@@ -3503,7 +3503,7 @@ function resizeDrawer(pointerY) {
     } else {
         state.consoleOpen = true;
         runtime.consoleHeightPx = limitNumber(height, DRAWER_MIN, maxHeight);
-        el['console-drawer'].style.height = `${runtime.consoleHeightPx}px`;
+        elements['console-drawer'].style.height = `${runtime.consoleHeightPx}px`;
     }
     showConsoleState();
 }
@@ -3538,8 +3538,8 @@ function switchRepo() {
  * @returns {void}
  */
 function showLayoutToggles() {
-    el['toggle-sidebar'].classList.toggle('active', state.showSidebar);
-    el['toggle-repo'].classList.toggle('active', state.showRepo);
+    elements['toggle-sidebar'].classList.toggle('active', state.showSidebar);
+    elements['toggle-repo'].classList.toggle('active', state.showRepo);
     // The console (bottom) button's active state is driven by showConsoleState.
 }
 
@@ -3613,8 +3613,8 @@ function enableDraggable(resizer, onMove) {
  */
 function enableAccordionSash(resizer, aboveId, belowId) {
     enableDraggable(resizer, (event) => {
-        const aboveRect = el[`acc-${aboveId}`].getBoundingClientRect();
-        const belowRect = el[`acc-${belowId}`].getBoundingClientRect();
+        const aboveRect = elements[`acc-${aboveId}`].getBoundingClientRect();
+        const belowRect = elements[`acc-${belowId}`].getBoundingClientRect();
         const combinedHeight = aboveRect.height + belowRect.height;
         if (combinedHeight <= 0) {
             return;
@@ -3622,7 +3622,7 @@ function enableAccordionSash(resizer, aboveId, belowId) {
 
         // The two neighbors share a fixed pixel span; move the boundary within it.
         const openCount = ACC_SECTIONS.filter((id) => !state.collapsedSections.has(id)).length;
-        const minEach = Math.min(ACC_MIN_OPEN, combinedHeight / 2, el['repo'].clientHeight / openCount);
+        const minEach = Math.min(ACC_MIN_OPEN, combinedHeight / 2, elements['repo'].clientHeight / openCount);
         const newAbove = limitNumber(event.clientY - aboveRect.top, minEach, combinedHeight - minEach);
 
         // Re-split the pair's combined weight by the new ratio (others unchanged).
@@ -3677,33 +3677,33 @@ function enableEdgeHandle(handle, onMove, onReopen) {
  */
 function registerResizers() {
     // Horizontal: sidebar width (collapses if dragged past min). clientX = right edge.
-    enableDraggable(el['resizer-left'], (event) => resizeSidebar(event.clientX));
+    enableDraggable(elements['resizer-left'], (event) => resizeSidebar(event.clientX));
 
     // Horizontal: repository width (collapses if dragged past min). Hugs right edge.
-    enableDraggable(el['resizer-right'], (event) => resizeRepo(event.clientX));
+    enableDraggable(elements['resizer-right'], (event) => resizeRepo(event.clientX));
 
-    enableEdgeHandle(el['edge-sidebar'], (event) => resizeSidebar(event.clientX),
+    enableEdgeHandle(elements['edge-sidebar'], (event) => resizeSidebar(event.clientX),
         () => { state.showSidebar = true; updateBodyGrid(); showLayoutToggles(); });
-    enableEdgeHandle(el['edge-repo'], (event) => resizeRepo(event.clientX),
+    enableEdgeHandle(elements['edge-repo'], (event) => resizeRepo(event.clientX),
         () => { state.showRepo = true; updateBodyGrid(); showLayoutToggles(); });
-    enableEdgeHandle(el['edge-console'], (event) => resizeDrawer(event.clientY),
+    enableEdgeHandle(elements['edge-console'], (event) => resizeDrawer(event.clientY),
         () => { state.consoleOpen = true; showConsoleState(); });
 
     // Vertical: drawer height (collapses the console if dragged past min).
-    enableDraggable(el['drawer-resizer'], (event) => resizeDrawer(event.clientY));
+    enableDraggable(elements['drawer-resizer'], (event) => resizeDrawer(event.clientY));
 
     // Horizontal: Tree | Plan split. Raw width from the split's left edge;
     // updateSplitGrid() clamps it to the 1/3-of-area (and px-floor) minimum.
     const split = document.querySelector('.main-split');
-    enableDraggable(el['pane-resizer'], (event) => {
+    enableDraggable(elements['pane-resizer'], (event) => {
         runtime.uiSplitTreeW = event.clientX - split.getBoundingClientRect().left;
         updateSplitGrid();
     });
 
     // Vertical: accordion sashes. Each transfers height between its two neighbors
     // (the rest stay put); the weights drive updateAccordionLayout() and persist.
-    enableAccordionSash(el['acc-resizer-1'], 'plans', 'reports');
-    enableAccordionSash(el['acc-resizer-2'], 'reports', 'allure');
+    enableAccordionSash(elements['acc-resizer-1'], 'plans', 'reports');
+    enableAccordionSash(elements['acc-resizer-2'], 'reports', 'allure');
 
     // On window resize: keep side panels from squeezing the area, then re-clamp split.
     window.addEventListener('resize', () => {
@@ -3716,11 +3716,11 @@ function registerResizers() {
 /* ===== Persistence ===== */
 
 /**
- * Builds the persisted session snapshot (folders, flags, plan, schedules, UI sizes).
+ * Creates the persisted session snapshot (folders, flags, plan, schedules, UI sizes).
  *
  * @returns {object} The serializable session state.
  */
-function buildStateSnapshot() {
+function newStateSnapshot() {
     return {
         version: 1,
         folderPath: state.folderPath,
@@ -3792,7 +3792,7 @@ function setUiSizes(ui) {
     }
     if (ui.consoleHeight) {
         runtime.consoleHeightPx = ui.consoleHeight;
-        el['console-drawer'].style.height = `${runtime.consoleHeightPx}px`;
+        elements['console-drawer'].style.height = `${runtime.consoleHeightPx}px`;
     }
 }
 
@@ -3804,7 +3804,7 @@ function setUiSizes(ui) {
 function saveSession() {
     clearTimeout(runtime.saveTimer);
     runtime.saveTimer = null;
-    globalThis.g4.saveState(buildStateSnapshot());
+    globalThis.g4.saveState(newStateSnapshot());
 }
 
 /**
@@ -3878,8 +3878,8 @@ async function restoreSession() {
         items: Array.isArray(saved.plan) ? saved.plan : []
     }) || [];
 
-    el['input-expression'].value = state.expression;
-    el['input-filter'].value = state.filterText;
+    elements['input-expression'].value = state.expression;
+    elements['input-filter'].value = state.filterText;
     setUiSizes(ui);
 
     setStatus('idle');
@@ -3901,7 +3901,7 @@ async function restoreSession() {
         state.collapsedNodes = keep.collapsed;
         state.plan = keep.plan;
         state.filterText = keep.filter;
-        el['input-filter'].value = keep.filter;
+        elements['input-filter'].value = keep.filter;
     }
     if (state.repoFolderPath) {
         await updateRepo();
@@ -3923,82 +3923,82 @@ async function restoreSession() {
  * @returns {void}
  */
 function registerEvents() {
-    el['btn-select-folder'].addEventListener('click', selectFolder);
-    el['btn-discover'].addEventListener('click', startDiscovery);
-    el['btn-run'].addEventListener('click', startCheckedPlan);
-    el['btn-stop'].addEventListener('click', stopRuns);
-    el['btn-import-plan'].addEventListener('click', loadPlan);
-    el['btn-export-plan'].addEventListener('click', savePlan);
-    el['btn-save-plan-repo'].addEventListener('click', savePlanToRepo);
-    el['btn-schedule'].addEventListener('click', addScheduledRun);
-    el['btn-select-plans-folder'].addEventListener('click', selectPlansFolder);
-    el['btn-refresh-plans'].addEventListener('click', updateRepo);
-    el['btn-append-toggle'].addEventListener('click', switchAppendMode);
-    el['btn-reports-append-toggle'].addEventListener('click', switchReportsAppendMode);
-    el['btn-select-reports-folder'].addEventListener('click', selectReportsFolder);
-    el['btn-refresh-reports'].addEventListener('click', updateReports);
-    el['report-date-filter'].addEventListener('input', setReportDateFilter);
+    elements['btn-select-folder'].addEventListener('click', selectFolder);
+    elements['btn-discover'].addEventListener('click', startDiscovery);
+    elements['btn-run'].addEventListener('click', startCheckedPlan);
+    elements['btn-stop'].addEventListener('click', stopRuns);
+    elements['btn-import-plan'].addEventListener('click', loadPlan);
+    elements['btn-export-plan'].addEventListener('click', savePlan);
+    elements['btn-save-plan-repo'].addEventListener('click', savePlanToRepo);
+    elements['btn-schedule'].addEventListener('click', addScheduledRun);
+    elements['btn-select-plans-folder'].addEventListener('click', selectPlansFolder);
+    elements['btn-refresh-plans'].addEventListener('click', updateRepo);
+    elements['btn-append-toggle'].addEventListener('click', switchAppendMode);
+    elements['btn-reports-append-toggle'].addEventListener('click', switchReportsAppendMode);
+    elements['btn-select-reports-folder'].addEventListener('click', selectReportsFolder);
+    elements['btn-refresh-reports'].addEventListener('click', updateReports);
+    elements['report-date-filter'].addEventListener('input', setReportDateFilter);
 
     // Accordion headers + report viewer.
-    el['acc-plans'].querySelector('.acc-header').addEventListener('click', () => switchSection('plans'));
-    el['acc-reports'].querySelector('.acc-header').addEventListener('click', () => switchSection('reports'));
-    el['acc-allure'].querySelector('.acc-header').addEventListener('click', () => switchSection('allure'));
-    el['btn-select-allure-folder'].addEventListener('click', selectAllureFolder);
-    el['btn-allure-toggle'].addEventListener('click', switchAllureMode);
-    el['btn-allure-browser-toggle'].addEventListener('click', switchAllureBrowserMode);
-    el['btn-open-allure'].addEventListener('click', openAllure);
-    el['report-close'].addEventListener('click', closeReportViewer);
-    el['report-overlay'].addEventListener('mousedown', (event) => {
-        if (event.target === el['report-overlay']) {
+    elements['acc-plans'].querySelector('.acc-header').addEventListener('click', () => switchSection('plans'));
+    elements['acc-reports'].querySelector('.acc-header').addEventListener('click', () => switchSection('reports'));
+    elements['acc-allure'].querySelector('.acc-header').addEventListener('click', () => switchSection('allure'));
+    elements['btn-select-allure-folder'].addEventListener('click', selectAllureFolder);
+    elements['btn-allure-toggle'].addEventListener('click', switchAllureMode);
+    elements['btn-allure-browser-toggle'].addEventListener('click', switchAllureBrowserMode);
+    elements['btn-open-allure'].addEventListener('click', openAllure);
+    elements['report-close'].addEventListener('click', closeReportViewer);
+    elements['report-overlay'].addEventListener('mousedown', (event) => {
+        if (event.target === elements['report-overlay']) {
             closeReportViewer();
         }
     });
-    el['btn-parallel-toggle'].addEventListener('click', switchParallelRuns);
-    el['btn-parallel-plan'].addEventListener('click', switchParallelTests);
-    el['btn-clear-plan'].addEventListener('click', clearPlan);
-    el['btn-clear-tree'].addEventListener('click', clearTree);
-    el['btn-clear-console'].addEventListener('click', clearConsole);
-    el['btn-copy-console'].addEventListener('click', copyConsole);
-    el['console-toggle'].addEventListener('click', switchConsole);
-    el['toggle-sidebar'].addEventListener('click', switchSidebar);
-    el['toggle-repo'].addEventListener('click', switchRepo);
+    elements['btn-parallel-toggle'].addEventListener('click', switchParallelRuns);
+    elements['btn-parallel-plan'].addEventListener('click', switchParallelTests);
+    elements['btn-clear-plan'].addEventListener('click', clearPlan);
+    elements['btn-clear-tree'].addEventListener('click', clearTree);
+    elements['btn-clear-console'].addEventListener('click', clearConsole);
+    elements['btn-copy-console'].addEventListener('click', copyConsole);
+    elements['console-toggle'].addEventListener('click', switchConsole);
+    elements['toggle-sidebar'].addEventListener('click', switchSidebar);
+    elements['toggle-repo'].addEventListener('click', switchRepo);
 
     // Plan drop target.
-    el['plan-list'].addEventListener('dragover', showPlanDropMarker);
-    el['plan-list'].addEventListener('drop', addDroppedTests);
-    el['plan-list'].addEventListener('dragleave', (event) => {
+    elements['plan-list'].addEventListener('dragover', showPlanDropMarker);
+    elements['plan-list'].addEventListener('drop', addDroppedTests);
+    elements['plan-list'].addEventListener('dragleave', (event) => {
         // Only clear when the pointer actually leaves the list bounds.
-        if (!el['plan-list'].contains(event.relatedTarget)) {
+        if (!elements['plan-list'].contains(event.relatedTarget)) {
             clearPlanDropMarkers();
         }
     });
 
-    el['input-filter'].addEventListener('input', (event) => {
+    elements['input-filter'].addEventListener('input', (event) => {
         state.filterText = event.target.value;
         showApp();
     });
 
     // Interpreter picker.
-    el['interp-trigger'].addEventListener('click', switchInterpreterPanel);
-    el['interp-browse'].addEventListener('click', addCustomInterpreter);
+    elements['interp-trigger'].addEventListener('click', switchInterpreterPanel);
+    elements['interp-browse'].addEventListener('click', addCustomInterpreter);
 
     // Mark-filter dropdown.
-    el['mark-trigger'].addEventListener('click', switchMarkPanel);
-    el['mark-search'].addEventListener('input', (event) => {
+    elements['mark-trigger'].addEventListener('click', switchMarkPanel);
+    elements['mark-search'].addEventListener('input', (event) => {
         state.markSearch = event.target.value;
-        buildMarkOptions();
+        showMarkOptions();
     });
-    el['mark-select-all'].addEventListener('click', () => {
+    elements['mark-select-all'].addEventListener('click', () => {
         getPanelMarks().forEach((mark) => state.selectedMarks.add(mark));
         showApp();
     });
-    el['mark-clear'].addEventListener('click', () => {
+    elements['mark-clear'].addEventListener('click', () => {
         state.selectedMarks.clear();
         showApp();
     });
 
     // Schedule button validity depends on the datetime input.
-    el['input-schedule'].addEventListener('input', showButtons);
+    elements['input-schedule'].addEventListener('input', showButtons);
 }
 
 /* ===== Boot ===== */
@@ -4012,8 +4012,8 @@ async function initializeApp() {
     getElements();
     registerEvents();
     registerResizers();
-    newDateTimePicker(el['input-schedule'], { onChange: showButtons });
-    newDateTimePicker(el['report-date-filter'], { allowPast: true });
+    newDateTimePicker(elements['input-schedule'], { onChange: showButtons });
+    newDateTimePicker(elements['report-date-filter'], { allowPast: true });
     try {
         runtime.cpuCount = await testClient.getCpuCount();
     } catch { /* keep default */ }

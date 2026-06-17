@@ -1,0 +1,43 @@
+/* ===== Modal layout (structure, sizing, spacing, text layout) ===== */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+    width: min(420px, calc(100vw - 48px));
+    padding: 20px;
+}
+
+.modal-title {
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.modal-message {
+    margin: 0 0 20px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.modal-input {
+    width: 100%;
+    margin: 0 0 20px;
+    padding: 9px 11px;
+    font-size: 13px;
+}
+
+.modal-input[hidden] { display: none; }
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}

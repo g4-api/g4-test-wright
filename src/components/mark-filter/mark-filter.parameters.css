@@ -1,0 +1,23 @@
+/* ===== Mark filter parameters (theme-ready custom properties) ===== */
+:root {
+    --mark-trigger-background: var(--bg-2);
+    --mark-trigger-border: 1px solid var(--border);
+    --mark-trigger-color: var(--text);
+    --mark-trigger-hover-border-color: var(--accent-dim);
+    --mark-trigger-disabled-color: var(--text-faint);
+    --mark-trigger-disabled-opacity: 0.55;
+    --mark-trigger-open-border-color: var(--accent-dim);
+    --mark-trigger-open-ring: 0 0 0 3px var(--accent-glow);
+
+    --mark-caret-color: var(--text-faint);
+
+    --mark-panel-background: var(--bg-2);
+    --mark-panel-border: 1px solid var(--accent-dim);
+    --mark-panel-shadow: var(--shadow-panel);
+
+    --mark-option-hover-background: var(--bg-3);
+    --mark-option-checked-background: rgba(31, 182, 255, 0.06);
+    --mark-option-name-color: var(--text);
+    --mark-option-count-color: var(--text-faint);
+    --mark-options-empty-color: var(--text-faint);
+}

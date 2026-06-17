@@ -1,0 +1,17 @@
+/* ===== Modal parameters (theme-ready custom properties) ===== */
+:root {
+    --modal-overlay-background: var(--overlay);
+    --modal-background: var(--bg-2);
+    --modal-border: 1px solid var(--accent-dim);
+    --modal-shadow: var(--shadow-modal);
+    --modal-title-color: var(--text);
+    --modal-message-color: var(--text-dim);
+
+    --modal-input-background: var(--bg-1);
+    --modal-input-border: 1px solid var(--border);
+    --modal-input-radius: var(--radius-sm);
+    --modal-input-color: var(--text);
+    --modal-input-font-family: var(--mono);
+    --modal-input-focus-border-color: var(--accent-dim);
+    --modal-input-focus-ring: 0 0 0 3px var(--accent-glow);
+}

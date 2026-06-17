@@ -1,0 +1,52 @@
+/* ===== G4 Test Wright — theme parameters (isolated custom properties only) =====
+   This file holds ONLY custom properties so the theme cannot be overwritten by
+   layout or visual rule bodies. Layout/visual files consume these tokens. */
+:root {
+    --bg-0: #000000;          /* app background */
+    --bg-1: #0a0a0c;          /* panels */
+    --bg-2: #111114;          /* cards / inputs */
+    --bg-3: #17171c;          /* raised / hover */
+    --bg-4: #1f1f26;          /* group headers */
+    --border: #232329;
+    --border-soft: #1a1a1f;
+
+    --text: #f2f4f8;
+    --text-dim: #9aa0ab;
+    --text-faint: #5d626c;
+
+    --accent: #1fb6ff;        /* electric blue */
+    --accent-bright: #4fc9ff;
+    --accent-dim: #0e6fa8;
+    --accent-glow: rgba(31, 182, 255, 0.18);
+
+    --green: #34d399;
+    --red: #f8556d;
+    --amber: #f5b73d;
+    --violet: #a78bfa;
+
+    /* Dim status borders (paired with the colors above) */
+    --green-dim: #14503c;
+    --red-dim: #5a1c26;
+    --amber-dim: #5a4410;
+
+    /* Translucent state fills */
+    --red-glow: rgba(248, 85, 109, 0.1);
+    --amber-glow: rgba(245, 183, 61, 0.1);
+
+    /* Overlays + elevation */
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.6);
+    --shadow-panel: 0 14px 40px rgba(0, 0, 0, 0.55);
+
+    /* Scrollbar */
+    --scrollbar-thumb: #3a3a46;
+    --scrollbar-thumb-hover: #4a4a58;
+
+    /* Dark text on accent fills */
+    --on-accent: #001321;
+
+    --radius: 0;
+    --radius-sm: 0;
+    --font: "Space Grotesk", "Segoe UI", system-ui, Arial, sans-serif;
+    --mono: "Cascadia Code", "Consolas", "Courier New", monospace;
+}

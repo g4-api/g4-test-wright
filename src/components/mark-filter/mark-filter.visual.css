@@ -1,0 +1,49 @@
+/* ===== Mark filter visual language (color, border, shadow, state) ===== */
+
+.mark-trigger {
+    background: var(--mark-trigger-background);
+    border: var(--mark-trigger-border);
+    color: var(--mark-trigger-color);
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.mark-trigger:hover:not(:disabled) { border-color: var(--mark-trigger-hover-border-color); }
+
+.mark-trigger:disabled {
+    opacity: var(--mark-trigger-disabled-opacity);
+    cursor: not-allowed;
+    color: var(--mark-trigger-disabled-color);
+}
+
+.mark-trigger.open {
+    border-color: var(--mark-trigger-open-border-color);
+    box-shadow: var(--mark-trigger-open-ring);
+}
+
+.mark-caret { color: var(--mark-caret-color); }
+
+.mark-panel {
+    background: var(--mark-panel-background);
+    border: var(--mark-panel-border);
+    box-shadow: var(--mark-panel-shadow);
+}
+
+.mark-option {
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s;
+}
+
+.mark-option:hover { background: var(--mark-option-hover-background); }
+
+.mark-option.checked { background: var(--mark-option-checked-background); }
+
+.mark-option input { cursor: pointer; }
+
+.mark-option-name { color: var(--mark-option-name-color); }
+
+.mark-option-count { color: var(--mark-option-count-color); }
+
+.mark-options-empty { color: var(--mark-options-empty-color); }

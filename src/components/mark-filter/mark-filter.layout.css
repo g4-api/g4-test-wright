@@ -1,0 +1,79 @@
+/* ===== Mark filter layout (structure, sizing, spacing, text layout) ===== */
+
+.mark-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 9px 11px;
+    font-size: 13px;
+    text-align: left;
+}
+
+.mark-trigger-label {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mark-caret { flex-shrink: 0; }
+
+.mark-panel {
+    position: fixed;
+    z-index: 50;
+    width: 260px;
+    max-height: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+}
+
+.mark-panel[hidden] { display: none; }
+
+.mark-search {
+    flex-shrink: 0;
+    font-size: 12.5px;
+}
+
+.mark-panel-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.mark-options {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    display: flex;
+    flex-direction: column;
+}
+
+.mark-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 8px;
+}
+
+.mark-option-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mark-option-count {
+    flex-shrink: 0;
+    font-size: 11px;
+}
+
+.mark-options-empty {
+    padding: 10px 8px;
+    font-size: 12px;
+    font-style: italic;
+}

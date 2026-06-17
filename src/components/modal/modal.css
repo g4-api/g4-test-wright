@@ -1,0 +1,4 @@
+/* ===== Themed confirm dialog (entry: imports the split files) ===== */
+@import "./modal.parameters.css";
+@import "./modal.layout.css";
+@import "./modal.visual.css";

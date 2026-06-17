@@ -1,0 +1,31 @@
+/* ===== Modal visual language (color, border, shadow, state) ===== */
+
+.modal-overlay {
+    background: var(--modal-overlay-background);
+    backdrop-filter: blur(1px);
+}
+
+.modal {
+    background: var(--modal-background);
+    border: var(--modal-border);
+    box-shadow: var(--modal-shadow);
+}
+
+.modal-title { color: var(--modal-title-color); }
+
+.modal-message { color: var(--modal-message-color); }
+
+.modal-input {
+    background: var(--modal-input-background);
+    border: var(--modal-input-border);
+    border-radius: var(--modal-input-radius);
+    color: var(--modal-input-color);
+    font-family: var(--modal-input-font-family);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.modal-input:focus {
+    border-color: var(--modal-input-focus-border-color);
+    box-shadow: var(--modal-input-focus-ring);
+}

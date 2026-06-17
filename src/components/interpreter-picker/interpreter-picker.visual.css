@@ -1,0 +1,52 @@
+/* ===== Interpreter picker visual language (color, border, shadow, state) ===== */
+/* The trigger reuses the global .header-folder base; these rules add the
+   interpreter-specific states. */
+
+.header-interp { cursor: pointer; }
+
+.header-interp:disabled { opacity: 0.6; cursor: default; }
+
+.header-interp.open {
+    border-color: var(--interp-trigger-open-border-color);
+    background: var(--interp-trigger-open-background);
+}
+
+.interp-panel {
+    background: var(--interp-panel-background);
+    border: var(--interp-panel-border);
+    box-shadow: var(--interp-panel-shadow);
+}
+
+.interp-option {
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+    color: inherit;
+    transition: background 0.1s;
+}
+
+.interp-option:hover { background: var(--interp-option-hover-background); }
+
+.interp-option.selected { background: var(--interp-option-selected-background); }
+
+.interp-name { color: var(--interp-name-color); }
+
+.interp-option.selected .interp-name { color: var(--interp-name-selected-color); }
+
+.interp-name .interp-src {
+    color: var(--interp-src-color);
+    border: var(--interp-src-border);
+}
+
+.interp-meta { color: var(--interp-meta-color); }
+
+.interp-meta.ok { color: var(--interp-meta-ok-color); }
+
+.interp-meta.warn { color: var(--interp-meta-warn-color); }
+
+.interp-option:not(.selected) .interp-meta { opacity: 0.55; }
+
+.interp-browse { border-top: var(--interp-browse-border-top); }
+
+.interp-options-empty { color: var(--interp-options-empty-color); }

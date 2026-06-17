@@ -1,0 +1,922 @@
+/* ===== G4 Test Wright — global layout (structure, sizing, spacing, text layout) ===== */
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    height: 100%;
+}
+
+body {
+    overflow: hidden;
+    font-size: 14px;
+}
+
+/* ===== App shell ===== */
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+/* ===== Header ===== */
+.header {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 10px 20px;
+    min-height: 60px;
+    flex-shrink: 0;
+    position: relative;   /* anchor for the interpreter dropdown panel */
+}
+
+.header-folder-stack {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+}
+
+.brand-text h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.brand-sub {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.header-folder {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 14px;
+    font-size: inherit;
+    text-align: left;
+}
+
+.header-folder-stack > .header-folder { width: 100%; }
+
+.header-folder-browse {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.header-folder-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+}
+
+.header-folder-path {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: rtl;          /* keep the tail of long paths visible */
+    text-align: left;
+}
+
+/* ===== Status pill ===== */
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+}
+
+/* ===== Body grid ===== */
+.body {
+    display: grid;
+    grid-template-columns: 290px 5px 1fr 5px 320px;
+    grid-template-rows: minmax(0, 1fr);   /* constrain row height so panes scroll */
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;                     /* never let content expand the layout */
+}
+
+/* Collapsed side panels (hidden via VSCode-style toggles) */
+.sidebar.collapsed,
+.repo.collapsed {
+    overflow: hidden;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+/* ===== Edge handles: appear at the screen edge to reopen a collapsed panel ===== */
+.edge-handle {
+    position: fixed;
+    top: 60px;            /* below header */
+    bottom: 34px;         /* above status bar */
+    width: 6px;
+    z-index: 40;
+    display: none;
+}
+
+.edge-handle.visible { display: block; }
+.edge-left { left: 0; }
+.edge-right { right: 0; }
+.edge-bottom {           /* horizontal handle just above the status bar */
+    top: auto;
+    bottom: 34px;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 6px;
+}
+
+.drawer-resizer {
+    height: 5px;
+    flex-shrink: 0;
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.side-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.side-title {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+/* ===== Right column: accordion repositories (VSCode-style) ===== */
+.repo {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.acc-section {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.acc-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 46px;
+    padding: 0 14px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-align: left;
+}
+
+.acc-caret {
+    flex-shrink: 0;
+    width: 26px;
+    text-align: center;
+    font-size: 26px;
+    line-height: 1;
+}
+
+.acc-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.acc-body-inner {
+    overflow-y: auto;          /* content fills the section and scrolls internally */
+    scrollbar-gutter: stable both-edges;  /* reserve gutter so content never shifts */
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px;
+}
+
+/* Sash between the two sections — only shown/grabbable when both are expanded. */
+.acc-resizer {
+    flex: 0 0 1px;
+    position: relative;
+    display: none;
+}
+
+.acc-resizer.visible { display: block; }
+.acc-resizer::before {
+    position: absolute;
+    inset: -3px 0;             /* taller invisible hit area */
+}
+
+.repo-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.repo-bar-actions {
+    display: flex;
+    gap: 6px;
+}
+/* Accordion bars have no title now — keep their actions right-aligned. */
+.acc-body-inner .repo-bar { justify-content: flex-end; }
+
+/* Date filter row (Test Reports Repository) — reuses the themed date picker */
+.repo-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+}
+.repo-filter .dtp {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Switch-style toggle (green when on) */
+.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.switch-track {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    flex-shrink: 0;
+}
+.switch-knob {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 14px;
+    height: 14px;
+}
+.switch.on .switch-knob {
+    left: 17px;
+}
+
+.repo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.repo-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    padding: 9px 11px;
+}
+
+.repo-item-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.repo-item-name {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.repo-item-path {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.repo-item-date {
+    font-size: 10.5px;
+}
+.repo-item-count {
+    flex-shrink: 0;
+    padding: 1px 8px;
+    font-size: 11px;
+}
+
+/* Report row summary: total + failed/skipped tags */
+.report-stats {
+    flex-shrink: 0;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+}
+
+/* ===== Report viewer ===== */
+.report-viewer {
+    width: min(720px, calc(100vw - 48px));
+    max-height: calc(100vh - 80px);
+    display: flex;
+    flex-direction: column;
+}
+.report-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    flex-shrink: 0;
+}
+.report-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.report-close {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-size: 18px;
+    line-height: 1;
+}
+
+.report-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 12px 16px;
+    flex-shrink: 0;
+    font-size: 12.5px;
+}
+.report-summary strong { margin-right: 3px; }
+
+.report-cases {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding: 8px 12px 12px;
+}
+.report-case {
+    padding: 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.report-case-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.report-case-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.report-case-class {
+    font-size: 11px;
+}
+.report-case-time {
+    flex-shrink: 0;
+    font-size: 11px;
+}
+.report-case-msg {
+    margin: 2px 0 0;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 180px;
+    overflow: auto;
+}
+
+.report-empty {
+    padding: 24px;
+    text-align: center;
+    font-size: 13px;
+}
+
+.hint {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+/* ===== Inputs ===== */
+.input {
+    width: 100%;
+    padding: 9px 11px;
+    font-size: 13px;
+}
+
+/* ===== Checkboxes ===== */
+input[type="checkbox"] {
+    position: relative;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    flex-shrink: 0;
+}
+input[type="checkbox"]:checked::after {
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 4px;
+    height: 8px;
+}
+
+/* ===== Buttons ===== */
+.btn {
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.btn-block { width: 100%; }
+.btn-sm { padding: 7px 10px; font-size: 12px; flex: 1; }
+
+/* Uniform fixed-size primary buttons (L/R panels): left-aligned, no stretch. */
+.btn-fixed {
+    width: 164px;
+    height: 37px;
+    align-self: flex-start;
+    flex-shrink: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.filter-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* ===== Scheduled run boxes ===== */
+.schedule-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.schedule-list:empty { display: none; }
+
+.schedule-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 7px 9px;
+}
+
+.schedule-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.schedule-label {
+    width: 100%;
+    padding: 2px 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.schedule-meta {
+    padding-left: 4px;
+    font-size: 11px;
+}
+
+.schedule-cancel {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
+}
+
+/* ===== Main area ===== */
+.main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* ===== Tree | Plan split ===== */
+.main-split {
+    display: grid;
+    grid-template-columns: 1fr 5px 1fr;
+    grid-template-rows: minmax(0, 1fr);   /* constrain row so panes can scroll */
+    flex: 1;
+    min-height: 0;
+}
+
+.tree-pane,
+.plan-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.pane-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    flex-shrink: 0;
+}
+
+.pane-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+
+.pane-counts {
+    display: flex;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+.pane-counts span {
+    font-size: 12px;
+    white-space: nowrap;
+}
+.pane-counts strong {
+    font-size: 13px;
+    margin-right: 3px;
+}
+
+.pane-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+/* Header variant that stacks the actions onto their own line */
+.pane-head.stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+.pane-head-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.pane-head-top .pane-counts {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Run / Stop icon buttons */
+.icon-btn {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 28px;
+    padding: 0;
+}
+.icon-btn svg { display: block; }
+
+.tree-list,
+.plan-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* ===== Plan rows ===== */
+.plan-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;        /* never compress to fit; overflow + scroll instead */
+    padding: 9px 11px;
+}
+
+.plan-handle {
+    flex-shrink: 0;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.plan-order {
+    flex-shrink: 0;
+    width: 20px;
+    text-align: right;
+    font-size: 12px;
+}
+
+.plan-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.plan-name {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.plan-path {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.plan-remove {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
+}
+
+/* Drop zone shown when the plan is empty */
+.plan-empty {
+    flex: 1;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+    margin: 4px;
+    padding: 30px;
+    font-size: 13px;
+}
+
+/* ===== Tree rows (file-path tree) ===== */
+.tree-list {
+    gap: 0;
+    padding: 8px 8px;
+}
+
+.tree-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+    flex-shrink: 0;        /* never compress to fit; overflow + scroll instead */
+    padding-right: 8px;
+}
+
+.tree-caret {
+    flex-shrink: 0;
+    width: 26px;
+    text-align: center;
+    font-size: 26px;
+    line-height: 1;
+}
+
+.tree-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15.5px;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tree-count {
+    flex-shrink: 0;
+    font-size: 13px;
+}
+
+.tree-chips {
+    display: flex;
+    gap: 5px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.chip {
+    padding: 1px 7px;
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+}
+
+/* ===== Status badge ===== */
+.badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 74px;            /* uniform width, fits the longest label */
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Flat animated "running" indicator (marching dots) */
+.run-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 11px;
+}
+.run-dots span {
+    width: 4px;
+    height: 4px;
+}
+
+/* ===== Empty states ===== */
+.empty {
+    flex: 1;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 10px;
+    text-align: center;
+    padding: 40px;
+}
+.empty-icon {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+}
+.empty-title { font-size: 15px; font-weight: 600; }
+.empty-sub { font-size: 12.5px; max-width: 280px; line-height: 1.5; }
+
+/* ===== Console drawer (bottom) ===== */
+.console-drawer {
+    display: flex;
+    flex-direction: column;
+    height: 220px;            /* default; overridden inline while resizing */
+    min-height: 0;
+    flex-shrink: 0;
+}
+.console-drawer[hidden] { display: none; }
+
+.console-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    flex-shrink: 0;
+}
+
+.console-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+/* Tools are hidden until the panel is hovered */
+.console-tools {
+    display: flex;
+    gap: 6px;
+}
+
+.console-tool {
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.console-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.con-time { margin-right: 8px; }
+
+/* ===== Status bar (always visible) ===== */
+.statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 34px;
+    flex-shrink: 0;
+    padding: 0 8px 0 10px;
+}
+
+.statusbar-info {
+    font-size: 12px;
+    padding-left: 4px;
+}
+.statusbar-info strong {
+    font-weight: 600;
+}
+
+/* VSCode-style layout toggle buttons */
+.statusbar-toggles {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.layout-toggle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 24px;
+    padding: 0;
+}
+
+.console-unread {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+}
+.console-unread[hidden] { display: none; }
+
+.console-empty {
+    font-style: italic;
+}
+
+/* ===== Scrollbars ===== */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    min-width: 32px;
+}

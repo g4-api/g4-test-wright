@@ -1,0 +1,24 @@
+/* ===== Interpreter picker parameters (theme-ready custom properties) ===== */
+:root {
+    --interp-trigger-open-border-color: var(--accent-dim);
+    --interp-trigger-open-background: var(--bg-3);
+
+    --interp-panel-background: var(--bg-2);
+    --interp-panel-border: 1px solid var(--accent-dim);
+    --interp-panel-shadow: var(--shadow-panel);
+
+    --interp-option-hover-background: var(--bg-3);
+    --interp-option-selected-background: rgba(31, 182, 255, 0.08);
+
+    --interp-name-color: var(--text-faint);
+    --interp-name-selected-color: var(--text);
+    --interp-src-color: var(--text-faint);
+    --interp-src-border: 1px solid var(--border);
+
+    --interp-meta-color: var(--text-faint);
+    --interp-meta-ok-color: var(--green);
+    --interp-meta-warn-color: var(--amber);
+
+    --interp-browse-border-top: 1px solid var(--border);
+    --interp-options-empty-color: var(--text-faint);
+}

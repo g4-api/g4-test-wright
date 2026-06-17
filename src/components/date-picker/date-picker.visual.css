@@ -1,0 +1,111 @@
+/* ===== Date-time picker visual language (color, border, shadow, state) ===== */
+/* Every themeable value is consumed from date-picker.parameters.css. */
+
+.dtp-trigger {
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--dtp-border-color);
+    color: var(--dtp-trigger-color);
+    cursor: pointer;
+    transition: color 0.13s, background 0.13s;
+}
+
+.dtp-trigger:hover {
+    color: var(--dtp-trigger-hover-color);
+    background: var(--dtp-trigger-hover-background);
+}
+
+.dtp-trigger.active { color: var(--dtp-trigger-active-color); }
+
+/* ----- Popover ----- */
+.dtp-popover {
+    background: var(--dtp-popover-background);
+    border: 1px solid var(--dtp-popover-border-color);
+    box-shadow: var(--dtp-popover-shadow);
+}
+
+.dtp-box input {
+    background: var(--dtp-input-background);
+    border: 1px solid var(--dtp-border-color);
+    color: var(--dtp-input-color);
+    font-family: var(--dtp-font-family);
+    outline: none;
+    transition: border-color 0.13s, box-shadow 0.13s;
+}
+
+.dtp-box input:focus {
+    border-color: var(--dtp-input-focus-border-color);
+    box-shadow: var(--dtp-input-focus-ring);
+}
+
+/* Hide native number spinners for a flat themed look */
+.dtp-box input::-webkit-inner-spin-button,
+.dtp-box input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+}
+
+/* ▲/▼ stepper overlaid on the right edge */
+.dtp-spin { border-left: 1px solid var(--dtp-border-color); }
+
+.dtp-spin button {
+    background: transparent;
+    border: 0;
+    color: var(--dtp-spin-color);
+    cursor: pointer;
+    transition: color 0.1s, background 0.1s;
+}
+
+.dtp-spin .dtp-up { border-bottom: 1px solid var(--dtp-border-color); }
+
+.dtp-spin button:hover {
+    color: var(--dtp-spin-hover-color);
+    background: var(--dtp-spin-hover-background);
+}
+
+.dtp-spin button:active { background: var(--dtp-spin-active-background); }
+
+.dtp-label { color: var(--dtp-label-color); }
+
+.dtp-sep {
+    color: var(--dtp-sep-color);
+    font-family: var(--dtp-font-family);
+}
+
+.dtp-btn {
+    background: var(--dtp-button-background);
+    border: 1px solid var(--dtp-border-color);
+    color: var(--dtp-button-color);
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.13s, border-color 0.13s, color 0.13s, opacity 0.13s;
+}
+
+.dtp-btn:hover {
+    color: var(--dtp-button-hover-color);
+    border-color: var(--dtp-button-hover-border-color);
+}
+
+.dtp-ok {
+    background: var(--dtp-ok-background);
+    border-color: var(--dtp-ok-border-color);
+    color: var(--dtp-ok-color);
+}
+
+.dtp-ok:hover:not(:disabled) {
+    background: var(--dtp-ok-hover-background);
+    border-color: var(--dtp-ok-hover-border-color);
+    color: var(--dtp-ok-color);
+}
+
+.dtp-ok:disabled {
+    opacity: var(--dtp-button-disabled-opacity);
+    cursor: not-allowed;
+}
+
+/* When the composed value isn't a future time, flag the fields subtly */
+.dtp-popover.invalid .dtp-box input { border-color: var(--dtp-input-invalid-border-color); }
+
+.dtp-msg {
+    border-top: 1px solid var(--dtp-border-color);
+    color: var(--dtp-message-color);
+}

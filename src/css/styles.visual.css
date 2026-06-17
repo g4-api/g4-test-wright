@@ -1,0 +1,721 @@
+/* ===== G4 Test Wright — global visual language (color, border, shadow, state) ===== */
+
+@font-face {
+    font-family: "Space Grotesk";
+    src: url("../../fonts/space-grotesk-variable.ttf") format("truetype");
+    font-weight: 300 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+body {
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--bg-0);
+}
+
+/* ===== Header ===== */
+.header {
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--border);
+}
+
+.brand-mark {
+    border-radius: 0;
+    background: var(--accent);
+    color: #00131f;
+    box-shadow: 0 0 18px var(--accent-glow);
+}
+
+.brand-sub {
+    color: var(--text-faint);
+}
+
+.header-folder {
+    background: var(--bg-2);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+.header-folder:hover {
+    border-color: var(--accent-dim);
+    background: var(--bg-3);
+}
+
+.header-folder-browse {
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+}
+.header-folder:hover .header-folder-browse {
+    color: var(--accent-bright);
+    border-color: var(--accent-dim);
+}
+
+.header-folder-label {
+    color: var(--text-faint);
+}
+
+.header-folder-path {
+    color: var(--text-dim);
+}
+
+/* ===== Status pill ===== */
+.status-pill {
+    border-radius: 0;
+    border: 1px solid var(--border);
+    background: var(--bg-2);
+}
+
+.status-dot {
+    border-radius: 0;
+    background: var(--text-faint);
+    box-shadow: 0 0 8px currentColor;
+}
+
+.status-idle      { color: var(--text-dim); }
+.status-discovering { color: var(--accent-bright); border-color: var(--accent-dim); }
+.status-discovering .status-dot { background: var(--accent-bright); animation: pulse 1s infinite; }
+.status-ready     { color: var(--accent-bright); border-color: var(--accent-dim); }
+.status-ready .status-dot { background: var(--accent-bright); }
+.status-running   { color: var(--amber); border-color: var(--amber-dim); }
+.status-running .status-dot { background: var(--amber); animation: pulse 0.8s infinite; }
+.status-scheduled { color: var(--amber); border-color: var(--amber-dim); }
+.status-scheduled .status-dot { background: var(--amber); }
+.status-failed    { color: var(--red); border-color: var(--red-dim); }
+.status-failed .status-dot { background: var(--red); }
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.35; }
+}
+
+/* Collapsed side panels (hidden via VSCode-style toggles) */
+.sidebar.collapsed,
+.repo.collapsed {
+    border-left-width: 0;
+    border-right-width: 0;
+}
+
+/* ===== Resizers ===== */
+.resizer {
+    background: var(--border-soft);
+    cursor: col-resize;
+    transition: background 0.15s;
+}
+.resizer:hover,
+.resizer.dragging {
+    background: var(--accent);
+}
+
+/* Edge handles */
+.edge-handle {
+    cursor: ew-resize;
+    background: transparent;
+    transition: background 0.13s;
+}
+.edge-handle:hover { background: var(--accent); }
+.edge-bottom { cursor: ns-resize; }
+
+.drawer-resizer {
+    background: var(--border-soft);
+    cursor: row-resize;
+    transition: background 0.15s;
+}
+.drawer-resizer:hover,
+.drawer-resizer.dragging {
+    background: var(--accent);
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+    background: var(--bg-1);
+    border-right: 1px solid var(--border);
+}
+
+.side-title {
+    color: var(--text-faint);
+}
+
+/* ===== Right column: accordion repositories ===== */
+.repo {
+    background: var(--bg-1);
+    border-left: 1px solid var(--border);
+}
+
+.acc-section {
+    border-bottom: 1px solid var(--border);
+    transition: flex-basis 0.22s ease;
+}
+
+.acc-header {
+    background: var(--bg-2);
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-faint);
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+.acc-header:hover { background: var(--bg-3); color: var(--text-dim); }
+.acc-caret {
+    transition: transform 0.12s;
+}
+.acc-section:not(.collapsed) .acc-caret { transform: rotate(90deg); }
+
+.acc-resizer {
+    background: var(--border);
+    cursor: row-resize;
+}
+.acc-resizer::before {
+    content: '';
+}
+.acc-resizer.dragging,
+.acc-resizer:hover { background: var(--accent); }
+/* Follow the pointer instantly while dragging the sash (no basis animation). */
+.repo:has(.acc-resizer.dragging) .acc-section { transition: none; }
+
+/* Switch-style toggle (green when on) */
+.switch {
+    background: transparent;
+    border: 0;
+    color: var(--text-dim);
+    font-family: inherit;
+    cursor: pointer;
+}
+.switch-label {
+    user-select: none;
+    transition: color 0.15s;
+}
+.switch-track {
+    background: var(--bg-4);
+    border: 1px solid var(--border);
+    transition: background 0.15s, border-color 0.15s;
+}
+.switch-knob {
+    background: var(--text-faint);
+    transition: left 0.15s, background 0.15s;
+}
+.switch.on .switch-label { color: var(--green); }
+.switch.on .switch-track {
+    background: rgba(52, 211, 153, 0.22);
+    border-color: var(--green);
+}
+.switch.on .switch-knob {
+    background: var(--green);
+}
+
+/* Report rows open on click (not draggable). */
+#reports-list .repo-item { cursor: pointer; }
+
+.repo-item {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    cursor: grab;
+    transition: background 0.12s, border-color 0.12s;
+}
+.repo-item:hover { border-color: var(--accent-dim); background: var(--bg-3); }
+.repo-item.dragging { opacity: 0.5; }
+
+.repo-item-name {
+    color: var(--text);
+}
+.repo-item-path {
+    color: var(--text-faint);
+}
+.repo-item-date {
+    color: var(--text-faint);
+    font-family: var(--mono);
+}
+.repo-item-count {
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+}
+
+.report-stats {
+    color: var(--text-faint);
+}
+.report-stats .fail { color: var(--red); }
+.report-stats .skip { color: var(--amber); }
+.report-stats .pass { color: var(--green); }
+
+/* ===== Report viewer ===== */
+.report-viewer {
+    background: var(--bg-2);
+    border: 1px solid var(--accent-dim);
+    box-shadow: var(--shadow-modal);
+}
+.report-head {
+    border-bottom: 1px solid var(--border);
+}
+.report-name {
+    color: var(--text);
+}
+.report-close {
+    background: transparent;
+    border: 0;
+    color: var(--text-faint);
+    cursor: pointer;
+}
+.report-close:hover { color: var(--text); }
+
+.report-summary {
+    border-bottom: 1px solid var(--border);
+}
+.report-summary span { color: var(--text-faint); }
+.report-summary strong { color: var(--text); }
+.report-summary .fail strong { color: var(--red); }
+.report-summary .skip strong { color: var(--amber); }
+.report-summary .pass strong { color: var(--green); }
+
+.report-case {
+    border-bottom: 1px solid var(--border-soft);
+}
+.report-case-name {
+    color: var(--text);
+}
+.report-case-class {
+    color: var(--text-faint);
+}
+.report-case-time {
+    color: var(--text-faint);
+    font-family: var(--mono);
+}
+.report-case-msg {
+    background: var(--bg-1);
+    border-left: 2px solid var(--red);
+    color: var(--text-dim);
+    font-family: var(--mono);
+}
+
+.report-empty {
+    color: var(--text-faint);
+}
+
+.hint {
+    color: var(--text-faint);
+}
+
+/* ===== Inputs ===== */
+.input {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.input::placeholder { color: var(--text-faint); }
+
+.input:focus {
+    border-color: var(--accent-dim);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+/* ===== Checkboxes (themed: black box, electric-blue border/fill) ===== */
+input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--bg-2);
+    border: 1px solid var(--accent);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+input[type="checkbox"]:hover {
+    border-color: var(--accent-bright);
+}
+input[type="checkbox"]:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+/* The checkmark: a dark (black-shade) tick on the accent fill */
+input[type="checkbox"]:checked::after {
+    content: "";
+    border: solid var(--bg-0);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+/* ===== Buttons ===== */
+.btn {
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-family: var(--font);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+    user-select: none;
+}
+
+.btn-primary {
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 0 0 0 0 var(--accent-glow);
+}
+.btn-primary:hover:not(:disabled) {
+    background: var(--accent-bright);
+    box-shadow: 0 0 16px var(--accent-glow);
+}
+
+.btn-secondary {
+    background: var(--bg-3);
+    color: var(--text);
+    border-color: var(--border);
+}
+.btn-secondary:hover:not(:disabled) {
+    background: var(--bg-4);
+    border-color: var(--accent-dim);
+}
+
+.btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border-color: var(--border);
+}
+.btn-ghost:hover:not(:disabled) {
+    color: var(--text);
+    border-color: var(--accent-dim);
+    background: var(--bg-2);
+}
+
+.btn-danger {
+    background: transparent;
+    color: var(--red);
+    border-color: #4a1a22;
+}
+.btn-danger:hover:not(:disabled) {
+    background: var(--red-glow);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ===== Scheduled run boxes ===== */
+.schedule-item {
+    background: var(--amber-glow);
+    border: 1px solid var(--amber-dim);
+    color: var(--amber);
+    cursor: grab;
+    transition: border-color 0.12s, background 0.12s;
+}
+.schedule-item:hover { border-color: var(--amber); }
+.schedule-item.dragging { opacity: 0.5; }
+
+.schedule-label {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--amber);
+    font-family: inherit;
+}
+.schedule-label::placeholder { color: rgba(245, 183, 61, 0.5); }
+.schedule-label:hover { border-color: var(--amber-dim); }
+.schedule-label:focus {
+    outline: none;
+    border-color: var(--amber);
+    background: rgba(0, 0, 0, 0.2);
+}
+.schedule-meta {
+    color: rgba(245, 183, 61, 0.75);
+}
+
+.schedule-cancel {
+    background: transparent;
+    border: 0;
+    color: var(--amber);
+    cursor: pointer;
+    opacity: 0.8;
+}
+.schedule-cancel:hover { opacity: 1; color: var(--red); }
+
+/* ===== Main area ===== */
+.main {
+    background: var(--bg-0);
+}
+
+.plan-pane {
+    background: var(--bg-1);
+}
+
+.pane-resizer {
+    background: var(--border-soft);
+    cursor: col-resize;
+    transition: background 0.15s;
+}
+.pane-resizer:hover,
+.pane-resizer.dragging {
+    background: var(--accent);
+}
+
+.pane-head {
+    border-bottom: 1px solid var(--border);
+}
+
+.pane-title {
+    color: var(--text-faint);
+}
+
+.pane-counts span {
+    color: var(--text-faint);
+}
+.pane-counts strong {
+    color: var(--text);
+}
+
+/* Run / Stop icon buttons */
+.icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.13s, border-color 0.13s, opacity 0.13s;
+}
+.icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.icon-run { color: var(--green); }
+.icon-run:hover:not(:disabled) {
+    background: rgba(52, 211, 153, 0.12);
+    border-color: var(--green);
+}
+
+.icon-stop { color: var(--red); }
+.icon-stop:hover:not(:disabled) {
+    background: var(--red-glow);
+    border-color: var(--red);
+}
+
+.icon-clear,
+.icon-import,
+.icon-export,
+.icon-repo-save { color: var(--text-dim); }
+.icon-clear:hover:not(:disabled) {
+    background: var(--red-glow);
+    border-color: var(--red);
+    color: var(--red);
+}
+.icon-import:hover:not(:disabled),
+.icon-export:hover:not(:disabled),
+.icon-repo-save:hover:not(:disabled) {
+    background: var(--accent-glow);
+    border-color: var(--accent-dim);
+    color: var(--accent-bright);
+}
+
+/* ===== Plan rows ===== */
+.plan-list.drag-over {
+    background: rgba(31, 182, 255, 0.05);
+    outline: 1px dashed var(--accent-dim);
+    outline-offset: -6px;
+}
+
+.plan-row {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    transition: background 0.12s, border-color 0.12s;
+}
+.plan-row:hover { border-color: var(--accent-dim); }
+.plan-row.dragging { opacity: 0.45; }
+.plan-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.plan-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+
+.plan-handle {
+    color: var(--text-faint);
+    cursor: grab;
+    user-select: none;
+}
+.plan-row.dragging .plan-handle { cursor: grabbing; }
+
+.plan-order {
+    color: var(--text-faint);
+}
+
+.plan-name {
+    color: var(--text);
+}
+.plan-path {
+    color: var(--text-faint);
+}
+
+.plan-remove {
+    background: transparent;
+    border: 0;
+    color: var(--text-faint);
+    cursor: pointer;
+}
+.plan-remove:hover { color: var(--red); }
+
+/* Drop zone shown when the plan is empty */
+.plan-empty {
+    color: var(--text-faint);
+    border: 1px dashed var(--border);
+}
+.plan-list.drag-over .plan-empty {
+    border-color: var(--accent);
+    color: var(--accent-bright);
+}
+
+/* ===== Tree rows (file-path tree) ===== */
+.tree-row {
+    cursor: grab;
+    user-select: none;
+    transition: background 0.1s;
+}
+.tree-row:hover { background: var(--bg-2); }
+.tree-row.dragging { opacity: 0.5; }
+
+.tree-caret {
+    color: var(--text-faint);
+    transition: transform 0.12s;
+}
+.tree-branch .tree-caret { transform: rotate(90deg); }          /* expanded: ▾ */
+.tree-branch .tree-caret.collapsed { transform: rotate(0deg); } /* collapsed: ▸ */
+.tree-branch .tree-caret { cursor: default; }                   /* arrow, not grab */
+
+.tree-name {
+    color: var(--text);
+}
+.tree-leaf .tree-name { color: var(--text-dim); }
+
+.tree-count {
+    color: var(--text-faint);
+}
+
+.chip {
+    border-radius: 0;
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+}
+
+/* ===== Status badge ===== */
+.badge {
+    border-radius: 0;
+    border: 1px solid transparent;
+}
+.badge-not-run { color: var(--text-faint); background: var(--bg-2); border-color: var(--border); }
+.badge-queued  { color: var(--accent-bright); background: var(--accent-glow); border-color: var(--accent-dim); }
+/* Running is "unboxed": just the animated dots on the row background. */
+.badge-running { color: var(--amber); background: transparent; border-color: transparent; }
+.badge-passed  { color: var(--green); background: rgba(52, 211, 153, 0.1); border-color: var(--green-dim); }
+.badge-failed  { color: var(--red); background: var(--red-glow); border-color: var(--red-dim); }
+.badge-skipped { color: var(--amber); background: var(--amber-glow); border-color: var(--amber-dim); }
+
+/* Flat animated "running" indicator (marching dots) */
+.run-dots span {
+    background: currentColor;
+    opacity: 0.25;
+    animation: run-blink 0.9s infinite ease-in-out;
+}
+.run-dots span:nth-child(2) { animation-delay: 0.15s; }
+.run-dots span:nth-child(3) { animation-delay: 0.30s; }
+@keyframes run-blink {
+    0%, 100% { opacity: 0.25; }
+    50%      { opacity: 1; }
+}
+
+/* ===== Empty states ===== */
+.empty {
+    color: var(--text-faint);
+}
+.empty-icon {
+    border-radius: 0;
+    border: 1px dashed var(--border);
+    color: var(--text-faint);
+}
+.empty-title { color: var(--text-dim); }
+
+/* ===== Console drawer (bottom) ===== */
+.console-drawer {
+    background: var(--bg-1);
+    border-top: 1px solid var(--border);
+}
+
+.console-head {
+    border-bottom: 1px solid var(--border);
+}
+
+.console-title {
+    color: var(--text-faint);
+}
+
+/* Tools are hidden until the panel is hovered */
+.console-tools {
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.console-drawer:hover .console-tools { opacity: 1; }
+
+.console-tool {
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--bg-2);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.13s;
+}
+.console-tool:hover { color: var(--text); border-color: var(--accent-dim); }
+
+.console-body {
+    font-family: var(--mono);
+}
+
+.con-line { color: var(--text-dim); }
+.con-time { color: var(--text-faint); }
+.con-line.info    { color: var(--accent-bright); }
+.con-line.pass    { color: var(--green); }
+.con-line.fail    { color: var(--red); }
+.con-line.warn    { color: var(--amber); }
+.con-line.skip    { color: var(--violet); }
+.con-line.muted   { color: var(--text-faint); }
+
+/* ===== Status bar (always visible) ===== */
+.statusbar {
+    background: var(--bg-1);
+    border-top: 1px solid var(--border);
+}
+
+.statusbar-info {
+    color: var(--text-faint);
+}
+.statusbar-info strong {
+    color: var(--text-dim);
+}
+
+.layout-toggle {
+    background: transparent;
+    border: 0;
+    color: var(--text-faint);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+.layout-toggle:hover {
+    background: var(--bg-3);
+    color: var(--text);
+}
+.layout-toggle.active {
+    color: var(--accent-bright);
+}
+
+.console-unread {
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+}
+
+.console-empty {
+    color: var(--text-faint);
+}
+
+/* ===== Scrollbars ===== */
+::-webkit-scrollbar-track { background: var(--bg-2); }
+::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 0;
+    border: 2px solid var(--bg-2);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+::-webkit-scrollbar-corner { background: var(--bg-2); }

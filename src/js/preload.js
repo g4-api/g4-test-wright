@@ -16,12 +16,14 @@ contextBridge.exposeInMainWorld('pytestBackend', {
     // Returns an unsubscribe function.
     onTestEvent: (callback) => {
         const listener = (_event, data) => callback(data);
+
         ipcRenderer.on('pytest:testEvent', listener);
+
         return () => ipcRenderer.removeListener('pytest:testEvent', listener);
     },
 
-    // Cancel a running invocation by its run id.
-    cancelRun: (runId) => ipcRenderer.invoke('pytest:cancelRun', runId),
+    // Stop a running invocation by its run id.
+    stopRun: (runId) => ipcRenderer.invoke('pytest:stopRun', runId),
 
     // Scan up from a folder for Python interpreters (venv/conda/poetry/pipenv +
     // system), validated. Returns { interpreters: [{ path, name, source, version, pytest, distance }] }.
