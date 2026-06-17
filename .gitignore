@@ -141,3 +141,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# G4 Test Wright portable app data (persisted settings/state beside the app)
+.userdata/
+.claude/

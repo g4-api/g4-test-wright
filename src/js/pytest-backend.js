@@ -1,0 +1,717 @@
+const path = require('node:path');
+const fsSync = require('node:fs');
+const os = require('node:os');
+const { execFile, spawn } = require('node:child_process');
+const { dialog } = require('electron');
+
+/*
+ * pytest backend.
+ *
+ * The single place that actually talks to pytest + Python environments. The main
+ * process exposes these over IPC and the renderer reaches them only through the
+ * PytestClient (pytest-client.js). Swapping in a real test runner later means
+ * changing this module alone.
+ */
+
+// Sentinel that fences the collector's JSON inside its stdout.
+const COLLECT_MARK = '@@G4_COLLECT_JSON@@';
+
+// Sentinel that fences a run's per-test events inside its stdout.
+const RUN_EVENT_MARK = '@@G4_EVT@@';
+
+// Live pytest run processes, keyed by runId, so they can be cancelled.
+const runningProcesses = new Map();
+
+// Where a venv/conda prefix keeps its interpreter, per platform.
+const INTERPRETER_RELATIVE_PATHS = process.platform === 'win32'
+    ? ['Scripts/python.exe', 'Scripts/python3.exe', 'python.exe']
+    : ['bin/python', 'bin/python3'];
+
+// One probe script: prints Python version, pytest version (or null) and sys.executable.
+const PYTHON_PROBE_SCRIPT = [
+    'import sys,json',
+    'try:',
+    ' import pytest as _p; pv=_p.__version__',
+    'except Exception:',
+    ' pv=None',
+    'print(json.dumps({"v":"%d.%d.%d"%sys.version_info[:3],"pytest":pv,"exe":sys.executable}))'
+].join('\n');
+
+// Ordering rank for the interpreter list (lower sorts first).
+const SOURCE_RANK = { venv: 0, poetry: 1, pipenv: 2, conda: 3, system: 4, custom: 5 };
+
+// Candidate child-directory names that commonly hold a project virtualenv.
+const VENV_DIR_NAMES = ['.venv', 'venv', 'env', '.env', 'virtualenv', '.virtualenv'];
+
+/**
+ * Runs a child process and resolves with its error and stdout (never rejects).
+ *
+ * Behavior:
+ * - Wraps Node's execFile in a Promise that always resolves.
+ * - Defaults maxBuffer to 4 MiB; callers may override via options.
+ * - A non-zero exit / spawn failure surfaces as `err` rather than a throw, so
+ *   callers can inspect partial stdout regardless.
+ *
+ * @param {string} command - The executable to run.
+ * @param {string[]} args - The argument list.
+ * @param {object} [options] - execFile options (cwd, timeout, env, maxBuffer, ...).
+ * @returns {Promise<{err: (Error|null), stdout: string}>} The result bundle.
+ */
+function invokeProcess(command, args, options = {}) {
+    // Resolve (never reject) so callers can read stdout even on a non-zero exit.
+    return new Promise((resolve) => {
+        execFile(command, args, { maxBuffer: 1 << 22, ...options }, (error, stdout) =>
+            resolve({ err: error, stdout: stdout || '' }));
+    });
+}
+
+/**
+ * Renders an argv array as a single copy-pasteable command line.
+ *
+ * Behavior:
+ * - Double-quotes any part containing whitespace; joins with spaces.
+ *
+ * @param {string[]} commandParts - The command followed by its arguments.
+ * @returns {string} The formatted command line.
+ */
+function formatCommand(commandParts) {
+    // Quote parts with spaces so the line round-trips when pasted.
+    return commandParts.map((part) => (/\s/.test(part) ? `"${part}"` : part)).join(' ');
+}
+
+/**
+ * Tests whether a Python launcher candidate runs successfully.
+ *
+ * Behavior:
+ * - Invokes `<command> <prefixArgs...> --version` with a short timeout.
+ * - Resolves true only when the process exits without error.
+ *
+ * @param {string} command - The launcher command (e.g. "py", "python3").
+ * @param {string[]} prefixArgs - Leading args (e.g. ["-3"] for the Windows launcher).
+ * @returns {Promise<boolean>} True when the candidate is runnable.
+ */
+async function testPythonCommand(command, prefixArgs) {
+    // The candidate is usable when `--version` runs without error.
+    const { err } = await invokeProcess(command, [...prefixArgs, '--version'], { timeout: 5000 });
+    return !err;
+}
+
+/**
+ * Resolves a usable PATH Python interpreter, honoring the G4_PYTHON override.
+ *
+ * Behavior:
+ * - Tries G4_PYTHON when set; otherwise platform-appropriate candidates.
+ * - Returns the first runnable candidate as [command, prefixArgs], or null.
+ * - Resolves on demand (no caching) so it never holds hidden module state.
+ *
+ * @returns {Promise<[string, string[]]|null>} The launcher pair, or null when none run.
+ */
+async function findPython() {
+    // Prefer an explicit override; otherwise the usual per-platform launchers.
+    const override = process.env.G4_PYTHON;
+
+    // Candidate launchers to test, in order of preference. Each is [command, prefixArgs].
+    let candidates;
+
+    // On Windows, the "py" launcher is preferred for its Python version selection (e.g. "py -3").
+    // On Linux, "python3" is preferred to avoid accidentally hitting Python 2.
+    if (override) {
+        candidates = [[override, []]];
+    } else {
+        candidates = process.platform === 'win32'
+            ? [['py', ['-3']], ['python', []], ['python3', []]]
+            : [['python3', []], ['python', []]];
+    }
+
+    // Return the first candidate that actually runs.
+    for (const [command, prefixArgs] of candidates) {
+        // eslint-disable-next-line no-await-in-loop
+        if (await testPythonCommand(command, prefixArgs)) {
+            return [command, prefixArgs];
+        }
+    }
+
+    // No candidates ran successfully, so there is no system interpreter available.
+    return null;
+}
+
+/**
+ * Resolves the interpreter executable inside a venv/conda prefix.
+ *
+ * Behavior:
+ * - Returns the first existing per-platform candidate path under the prefix.
+ * - Returns null when none of the candidates exist.
+ *
+ * @param {string} prefix - The environment prefix directory.
+ * @returns {string|null} The interpreter path, or null.
+ */
+function getInterpreterFromPrefix(prefix) {
+    // Return the first interpreter path that exists under the prefix.
+    for (const relativePath of INTERPRETER_RELATIVE_PATHS) {
+        const candidate = path.join(prefix, ...relativePath.split('/'));
+        if (fsSync.existsSync(candidate)) {
+            return candidate;
+        }
+    }
+    return null;
+}
+
+/**
+ * Tests whether a directory is a virtualenv root.
+ *
+ * Behavior:
+ * - Treats the presence of a `pyvenv.cfg` file as the marker.
+ *
+ * @param {string} directory - The directory to test.
+ * @returns {boolean} True when the directory is a venv root.
+ */
+function testVirtualEnvironment(directory) {
+    // A venv root is identified by its pyvenv.cfg marker file.
+    return fsSync.existsSync(path.join(directory, 'pyvenv.cfg'));
+}
+
+/**
+ * Finds virtualenvs by walking the folder's ancestors (in-tree environments).
+ *
+ * Behavior:
+ * - At each ancestor, checks the directory itself and the common venv child names.
+ * - Records each as { path, name, source:'venv', distance } where distance is the
+ *   number of ancestor steps (0 = inside the chosen folder).
+ * - Stops at the filesystem root or after 12 levels.
+ *
+ * @param {string} folder - The starting folder.
+ * @returns {Array<object>} The discovered venv interpreter entries.
+ */
+function findVirtualEnvironments(folder) {
+    // Accumulated entries and the current ancestor + its distance from the folder.
+    const found = [];
+    let directory = path.resolve(folder);
+    let distance = 0;
+
+    for (;;) {
+        // Record a resolvable interpreter under `prefix` labeled with `baseName`.
+        const addEnvironment = (prefix, baseName) => {
+            const interpreterPath = getInterpreterFromPrefix(prefix);
+            if (interpreterPath) {
+                found.push({
+                    path: interpreterPath,
+                    name: baseName + (distance > 0 ? ' (parent)' : ''),
+                    source: 'venv',
+                    distance
+                });
+            }
+        };
+
+        // The ancestor itself may be a venv root.
+        if (testVirtualEnvironment(directory)) {
+            addEnvironment(directory, path.basename(directory));
+        }
+
+        // Each common child name may hold a project venv.
+        for (const name of VENV_DIR_NAMES) {
+            const childPath = path.join(directory, name);
+            if (testVirtualEnvironment(childPath) || getInterpreterFromPrefix(childPath)) {
+                addEnvironment(childPath, name);
+            }
+        }
+
+        // Stop at the filesystem root or once the search depth cap is reached.
+        const parent = path.dirname(directory);
+        if (parent === directory || distance >= 12) {
+            break;
+        }
+        directory = parent;
+        distance += 1;
+    }
+    return found;
+}
+
+/**
+ * Finds conda environments (global, via CONDA_PREFIX and the conda CLI).
+ *
+ * Behavior:
+ * - Includes the active CONDA_PREFIX when set.
+ * - Adds every prefix reported by `conda env list --json`; failures are ignored.
+ *
+ * @returns {Promise<Array<object>>} The discovered conda interpreter entries.
+ */
+async function findCondaEnvironments() {
+    // Collected conda interpreter entries.
+    const found = [];
+
+    // Add a conda prefix's interpreter when it resolves.
+    const addPrefix = (prefix, name) => {
+        const interpreterPath = getInterpreterFromPrefix(prefix);
+        if (interpreterPath) {
+            found.push({
+                path: interpreterPath,
+                name: name || path.basename(prefix),
+                source: 'conda',
+                distance: 99
+            });
+        }
+    };
+
+    // Include the currently-active conda environment, if any.
+    if (process.env.CONDA_PREFIX) {
+        addPrefix(process.env.CONDA_PREFIX);
+    }
+
+    // Query the conda CLI for all environments (defensively — it may be absent).
+    const { err, stdout } = await invokeProcess('conda', ['env', 'list', '--json'], { timeout: 8000 });
+    if (!err) {
+        try {
+            const environments = JSON.parse(stdout).envs || [];
+            environments.forEach((prefix) => addPrefix(prefix));
+        } catch {
+            // Ignore unparseable conda output.
+        }
+    }
+    return found;
+}
+
+/**
+ * Finds the poetry-managed virtualenv for a folder (resolved via the poetry CLI).
+ *
+ * Behavior:
+ * - Runs `poetry env info -p` in the folder; returns [] on any failure.
+ *
+ * @param {string} folder - The project folder.
+ * @returns {Promise<Array<object>>} A single-entry array, or [].
+ */
+async function findPoetryEnvironment(folder) {
+    // Ask poetry for the active environment path; bail quietly when unavailable.
+    const { err, stdout } = await invokeProcess('poetry', ['env', 'info', '-p'], { cwd: folder, timeout: 8000 });
+    if (err) {
+        return [];
+    }
+
+    // Resolve the interpreter inside the reported prefix.
+    const prefix = stdout.trim();
+    const interpreterPath = prefix && getInterpreterFromPrefix(prefix);
+    return interpreterPath
+        ? [{ path: interpreterPath, name: path.basename(prefix), source: 'poetry', distance: 50 }]
+        : [];
+}
+
+/**
+ * Finds the pipenv-managed virtualenv for a folder (resolved via the pipenv CLI).
+ *
+ * Behavior:
+ * - Runs `pipenv --venv` in the folder; returns [] on any failure.
+ *
+ * @param {string} folder - The project folder.
+ * @returns {Promise<Array<object>>} A single-entry array, or [].
+ */
+async function findPipenvEnvironment(folder) {
+    // Ask pipenv for the environment path; ignore the host's active venv.
+    const { err, stdout } = await invokeProcess('pipenv', ['--venv'],
+        { cwd: folder, timeout: 8000, env: { ...process.env, PIPENV_IGNORE_VIRTUALENVS: '1' } });
+    if (err) {
+        return [];
+    }
+
+    // Resolve the interpreter inside the reported prefix.
+    const prefix = stdout.trim();
+    const interpreterPath = prefix && getInterpreterFromPrefix(prefix);
+    return interpreterPath
+        ? [{ path: interpreterPath, name: path.basename(prefix), source: 'pipenv', distance: 51 }]
+        : [];
+}
+
+/**
+ * Probes an interpreter for its version, pytest version and real executable.
+ *
+ * Behavior:
+ * - Runs the probe script and parses the final stdout line as JSON.
+ * - Returns a `broken` result when the process fails or output can't be parsed.
+ *
+ * @param {string} command - The interpreter command/path.
+ * @param {string[]} [prefixArgs] - Leading args (e.g. ["-3"]).
+ * @returns {Promise<{version: (string|null), pytest: (string|null), executable: (string|null), broken?: boolean}>}
+ */
+async function getInterpreterInfo(command, prefixArgs = []) {
+    // Run the probe; a process error means the interpreter is not usable.
+    const { err, stdout } = await invokeProcess(command, [...prefixArgs, '-c', PYTHON_PROBE_SCRIPT], { timeout: 8000 });
+    if (err) {
+        return { version: null, pytest: null, executable: null, broken: true };
+    }
+
+    // Parse the final stdout line as the probe's JSON payload.
+    try {
+        const line = stdout.trim().split('\n').pop();
+        const parsed = JSON.parse(line);
+        return { version: parsed.v, pytest: parsed.pytest, executable: parsed.exe };
+    } catch {
+        return { version: null, pytest: null, executable: null, broken: true };
+    }
+}
+
+/**
+ * Resolves the PATH/system interpreter as a validated entry.
+ *
+ * Behavior:
+ * - Locates a runnable launcher via findPython, then probes it.
+ * - Returns null when no interpreter is found or it has no real executable.
+ *
+ * @returns {Promise<object|null>} The "System Python" entry, or null.
+ */
+async function getSystemInterpreter() {
+    // Find a runnable launcher; without one there is no system interpreter.
+    const launcher = await findPython();
+    if (!launcher) {
+        return null;
+    }
+
+    // Probe it for version/pytest and resolve its real executable path.
+    const [command, prefixArgs] = launcher;
+    const info = await getInterpreterInfo(command, prefixArgs);
+    if (!info.executable) {
+        return null;
+    }
+    return {
+        path: info.executable,
+        name: 'System Python',
+        source: 'system',
+        distance: 100,
+        version: info.version,
+        pytest: info.pytest
+    };
+}
+
+/**
+ * Discovers tests via `pytest --collect-only` (bundled collector, in-memory).
+ *
+ * Behavior:
+ * - Uses the chosen interpreter (pythonPath) or falls back to a PATH interpreter.
+ * - Maps the expression to pytest's `-k`; logs the exact spawned command line.
+ * - Reads the collector's fenced JSON from stdout (a non-zero exit is tolerated).
+ *
+ * @param {object} options - { folderPath, expression, pythonPath }.
+ * @returns {Promise<object>} { folderPath, expression, tests, warnings, command } or { ..., error }.
+ */
+async function findTests({ folderPath, expression, pythonPath } = {}) {
+    // Normalize inputs and prepare a failure-result helper.
+    const folder = folderPath || '';
+    const expression_ = expression || '';
+    const fail = (error, command = '') =>
+        ({ folderPath: folder, expression: expression_, tests: [], error, command });
+
+    if (!folder) {
+        return fail('No folder selected.');
+    }
+
+    // Use the explicitly chosen interpreter; otherwise fall back to PATH.
+    let command;
+    let prefixArgs;
+    if (pythonPath) {
+        command = pythonPath;
+        prefixArgs = [];
+    } else {
+        const launcher = await findPython();
+        if (!launcher) {
+            return fail('Python 3 was not found. Install Python 3 with pytest, '
+                + 'or set the G4_PYTHON environment variable to your interpreter.');
+        }
+        [command, prefixArgs] = launcher;
+    }
+
+    // Assemble the collector invocation (expression maps to pytest's -k).
+    const script = path.join(__dirname, '..', 'py', 'collect_pytest.py');
+    const args = [...prefixArgs, script, folder];
+    if (expression_) {
+        args.push(expression_);
+    }
+
+    // Log the exact spawned command for transparency/debugging.
+    const command_ = formatCommand([command, ...args]);
+    console.log(`[pytest.findTests] ${command_}`);
+
+    // A non-zero exit is normal when some files fail to import, so ignore the exit
+    // code and read the fenced JSON from stdout regardless.
+    const { err, stdout } = await invokeProcess(command, args, {
+        cwd: folder,
+        timeout: 60000,
+        maxBuffer: 1 << 24,
+        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }
+    });
+
+    // The collector fences its JSON between two markers; without them there's no result.
+    const fenced = stdout.split(COLLECT_MARK);
+    if (fenced.length < 3) {
+        const why = err?.message ? ` (${err.message})` : '';
+        return fail(`Test collection produced no output${why}. Is pytest installed?`, command_);
+    }
+
+    // Parse the fenced JSON payload.
+    let parsed;
+    try {
+        parsed = JSON.parse(fenced[1]);
+    } catch (error) {
+        return fail(`Could not parse collection output: ${error.message}`, command_);
+    }
+
+    // A fatal flag (e.g. pytest missing) is surfaced as an error.
+    if (parsed.fatal) {
+        return fail(parsed.fatal, command_);
+    }
+    return {
+        folderPath: folder,
+        rootdir: parsed.rootdir || '',
+        expression: expression_,
+        tests: Array.isArray(parsed.tests) ? parsed.tests : [],
+        warnings: Array.isArray(parsed.errors) ? parsed.errors : [],
+        command: command_
+    };
+}
+
+/**
+ * Runs the given tests with pytest, streaming per-test events as they happen.
+ *
+ * Behavior:
+ * - Uses the chosen interpreter (pythonPath) or a PATH interpreter; spawns the
+ *   bundled run_pytest.py with cwd=rootdir (pinned via --rootdir) and the rootdir-
+ *   relative node ids to run. `parallel` adds `-n auto` when pytest-xdist is available.
+ * - Streams events through `onEvent({ runId, type, ... })`: `start`/`result` from the
+ *   fenced markers, and `log` for every other (raw) pytest output line + stderr.
+ * - Writes a JUnit report (into reportsFolder when set, else a hidden ".reports"
+ *   folder under the rootdir; the temp dir only as a last resort).
+ * - Resolves when the process exits with a tally + the report path.
+ *
+ * @param {object} options - { rootdir, tests, pythonPath, parallel, reportsFolder, runId }.
+ * @param {(event: object) => void} [onEvent] - Receives streamed run events.
+ * @returns {Promise<object>} { runId, tally, totalTime, failed, canceled, reportPath, error? }.
+ */
+async function invokeTests({ rootdir, tests, pythonPath, parallel, reportsFolder, allure = true, allureFolder, runId } = {}, onEvent = () => {}) {
+    const root = rootdir || '';
+    const ids = Array.isArray(tests) ? tests : [];
+    const tally = { passed: 0, failed: 0, skipped: 0, error: 0 };
+    let totalTime = 0;
+    const done = (extra) => ({ runId, tally, totalTime, failed: (tally.failed + tally.error) > 0, ...extra });
+
+    // Resolve the interpreter: explicit choice, else a PATH interpreter.
+    let command;
+    let prefixArgs;
+    if (pythonPath) {
+        command = pythonPath;
+        prefixArgs = [];
+    } else {
+        const launcher = await findPython();
+        if (!launcher) {
+            return done({ canceled: false, error: 'Python 3 was not found.' });
+        }
+        [command, prefixArgs] = launcher;
+    }
+
+    // Reports directory: the selected folder, else a persistent hidden ".reports"
+    // folder under the rootdir; fall back to the temp dir only if it can't be made.
+    let reportsDir = reportsFolder || (root ? path.join(root, '.reports') : os.tmpdir());
+    try {
+        fsSync.mkdirSync(reportsDir, { recursive: true });   // pytest won't create missing parents
+    } catch {
+        reportsDir = os.tmpdir();
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const reportPath = path.join(reportsDir, `g4-run-${stamp}.xml`);
+
+    // Allure results directory (only when the user has Collect enabled): the chosen
+    // folder, else a hidden ".allure-results" under the rootdir. Empty disables the
+    // switch entirely; the runner also skips it when allure-pytest isn't installed.
+    const allureDir = allure ? (allureFolder || (root ? path.join(root, '.allure-results') : '')) : '';
+
+    // Assemble the run command and log it. Node ids are relative to the rootdir,
+    // which is also the working directory, so they resolve correctly.
+    const script = path.join(__dirname, '..', 'py', 'run_pytest.py');
+    const args = [...prefixArgs, script, root, reportPath, parallel ? '1' : '0', allureDir, ...ids];
+    console.log(`[pytest.invokeTests] ${formatCommand([command, ...args])}`);
+
+    // Spawn the run; stream stdout line-by-line, forwarding events + raw output.
+    const child = spawn(command, args, {
+        cwd: root || undefined,
+        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONUNBUFFERED: '1' }
+    });
+    runningProcesses.set(runId, child);
+
+    // Parse one stdout line: a fenced event, or a raw output line.
+    const handleLine = (line) => {
+        const start = line.indexOf(RUN_EVENT_MARK);
+        const end = line.lastIndexOf(RUN_EVENT_MARK);
+        if (start !== -1 && end > start) {
+            try {
+                const event = JSON.parse(line.slice(start + RUN_EVENT_MARK.length, end));
+                if (event.type === 'result') {
+                    tally[event.outcome] = (tally[event.outcome] || 0) + 1;
+                    totalTime += event.duration || 0;
+                }
+                onEvent({ runId, ...event });
+            } catch {
+                // Ignore a malformed event line.
+            }
+            return;
+        }
+        onEvent({ runId, type: 'log', text: line });
+    };
+
+    // Buffer stdout and split into whole lines as data arrives.
+    let buffer = '';
+    child.stdout.on('data', (chunk) => {
+        buffer += chunk.toString();
+        let newline;
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+            handleLine(buffer.slice(0, newline).replace(/\r$/, ''));
+            buffer = buffer.slice(newline + 1);
+        }
+    });
+    child.stderr.on('data', (chunk) => {
+        chunk.toString().split('\n').forEach((line) => {
+            if (line.trim()) {
+                onEvent({ runId, type: 'log', text: line.replace(/\r$/, ''), stderr: true });
+            }
+        });
+    });
+
+    // Resolve when the process exits (flush any trailing partial line first).
+    return new Promise((resolve) => {
+        child.on('error', (error) => {
+            runningProcesses.delete(runId);
+            onEvent({ runId, type: 'log', text: `spawn error: ${error.message}`, stderr: true });
+            resolve(done({ canceled: false, error: error.message }));
+        });
+        child.on('close', (code, signal) => {
+            if (buffer.trim()) {
+                handleLine(buffer.replace(/\r$/, ''));
+            }
+            const canceled = child.killed || signal !== null;
+            runningProcesses.delete(runId);
+            resolve(done({ canceled, reportPath }));
+        });
+    });
+}
+
+/**
+ * Cancels a running pytest invocation by its run id.
+ *
+ * Behavior:
+ * - Kills the tracked child process; with xdist, worker processes may linger.
+ *
+ * @param {number} runId - The run id passed to invokeTests.
+ * @returns {boolean} True when a process was found and signalled.
+ */
+function cancelRun(runId) {
+    const child = runningProcesses.get(runId);
+    if (!child) {
+        return false;
+    }
+    child.kill();
+    return true;
+}
+
+/**
+ * Discovers, de-dupes, validates and orders all interpreters reachable from a folder.
+ *
+ * Behavior:
+ * - Gathers venv (up-tree) + poetry + pipenv + conda envs, then the System interpreter.
+ * - De-dupes by real path (nearest wins), validates each, and orders env-first.
+ *
+ * @param {string} folder - The tests folder to scan from.
+ * @returns {Promise<{interpreters: Array<object>}>} The ordered interpreter list.
+ */
+async function findInterpreters(folder = '') {
+    // Without a folder there is nothing to scan.
+    if (!folder) {
+        return { interpreters: [] };
+    }
+
+    // Gather every environment kind, then append the system interpreter.
+    const groups = await Promise.all([
+        Promise.resolve(findVirtualEnvironments(folder)),
+        findPoetryEnvironment(folder),
+        findPipenvEnvironment(folder),
+        findCondaEnvironments()
+    ]);
+    const raw = groups.flat();
+    const systemEntry = await getSystemInterpreter();
+    if (systemEntry) {
+        raw.push(systemEntry);
+    }
+
+    // Dedup by real path, keeping the nearest (lowest distance) duplicate.
+    const byPath = new Map();
+    for (const interpreter of raw) {
+        let key = interpreter.path;
+        try {
+            key = fsSync.realpathSync(interpreter.path);
+        } catch {
+            // Keep the raw path when it can't be resolved.
+        }
+        key = process.platform === 'win32' ? key.toLowerCase() : key;
+        const previous = byPath.get(key);
+        if (!previous || interpreter.distance < previous.distance) {
+            byPath.set(key, interpreter);
+        }
+    }
+
+    // Validate any entries not already probed (the system entry already was).
+    const list = await Promise.all([...byPath.values()].map(async (interpreter) => {
+        if (interpreter.version !== undefined) {
+            return interpreter;
+        }
+        const info = await getInterpreterInfo(interpreter.path);
+        return { ...interpreter, version: info.version, pytest: info.pytest, broken: info.broken };
+    }));
+
+    // Order by source rank, then distance, then name.
+    list.sort((left, right) =>
+        (SOURCE_RANK[left.source] - SOURCE_RANK[right.source])
+        || (left.distance - right.distance)
+        || left.name.localeCompare(right.name));
+    return { interpreters: list };
+}
+
+/**
+ * Opens a native picker for a custom interpreter and validates the choice.
+ *
+ * @param {Electron.BrowserWindow} browserWindow - The window to scope the dialog to.
+ * @returns {Promise<object|null>} A validated interpreter entry, or null on cancel.
+ */
+async function browseInterpreter(browserWindow) {
+    // Show the native file chooser scoped to the requesting window.
+    const result = await dialog.showOpenDialog(browserWindow, {
+        title: 'Select Python Interpreter',
+        properties: ['openFile']
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+        return null;
+    }
+
+    // Probe the chosen executable and return it as a validated entry.
+    const selectedPath = result.filePaths[0];
+    const info = await getInterpreterInfo(selectedPath);
+    return {
+        path: selectedPath,
+        name: path.basename(selectedPath),
+        source: 'custom',
+        distance: 0,
+        version: info.version,
+        pytest: info.pytest,
+        broken: info.broken
+    };
+}
+
+/**
+ * Returns the logical CPU count (used to size the parallel-run worker pool).
+ *
+ * @returns {number} The number of logical CPUs.
+ */
+function getCpuCount() {
+    return os.cpus().length;
+}
+
+module.exports = {
+    findTests,
+    invokeTests,
+    cancelRun,
+    findInterpreters,
+    browseInterpreter,
+    getCpuCount
+};

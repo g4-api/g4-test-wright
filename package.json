@@ -1,0 +1,29 @@
+{
+	"name": "g4-test-wright",
+	"productName": "G4 Test Wright",
+	"version": "0.1.0",
+	"description": "Desktop pytest test workbench for G4 automation workflows",
+	"main": "src/js/main.js",
+	"author": "G4 Community",
+	"license": "Apache-2.0",
+	"scripts": {
+		"start": "electron .",
+		"package:win": "powershell -ExecutionPolicy Bypass -File scripts/new-package-win-x64.ps1",
+		"package:linux": "./scripts/new-package-linux-x64.sh"
+	},
+	"devDependencies": {
+		"electron": "^39.2.7"
+	},
+	"dependencies": {
+		"allure-commandline": "^2.42.1"
+	},
+	"build": {
+		"asar": true,
+		"extraResources": [
+			{
+				"from": "node_modules/allure-commandline",
+				"to": "allure-commandline"
+			}
+		]
+	}
+}

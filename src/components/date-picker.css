@@ -1,0 +1,167 @@
+/* ===== Themed date-time picker (reuses global theme variables) ===== */
+
+.dtp {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.dtp .input {
+    flex: 1;
+    padding-right: 36px;          /* room for the trigger */
+}
+
+.dtp-trigger {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--border);
+    color: var(--text-faint);
+    cursor: pointer;
+    transition: color 0.13s, background 0.13s;
+}
+.dtp-trigger:hover { color: var(--text); background: var(--bg-3); }
+.dtp-trigger.active { color: var(--accent-bright); }
+
+/* ----- Popover ----- */
+.dtp-popover {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: var(--bg-2);
+    border: 1px solid var(--accent-dim);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.dtp-popover[hidden] { display: none; }
+
+.dtp-fields {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+/* One field: box (input + stepper) with a label under it */
+.dtp-field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+}
+.dtp-box { position: relative; }
+
+.dtp-box input {
+    width: 48px;
+    height: 32px;
+    padding: 0 20px 0 6px;        /* right room for the overlaid arrows */
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.13s, box-shadow 0.13s;
+}
+.dtp-field .dtp-y { width: 60px; }
+.dtp-box input:focus {
+    border-color: var(--accent-dim);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+}
+/* Hide native number spinners for a flat themed look */
+.dtp-box input::-webkit-inner-spin-button,
+.dtp-box input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* ▲/▼ stepper overlaid on the right edge ("over the box" like Browse) */
+.dtp-spin {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 17px;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--border);
+}
+.dtp-spin button {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--text-faint);
+    cursor: pointer;
+    transition: color 0.1s, background 0.1s;
+}
+.dtp-spin .dtp-up { border-bottom: 1px solid var(--border); }
+.dtp-spin button:hover { color: var(--accent-bright); background: var(--bg-3); }
+.dtp-spin button:active { background: var(--bg-4); }
+
+.dtp-label {
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+}
+
+.dtp-sep {
+    align-self: flex-start;
+    line-height: 34px;            /* center on the 32px box (+ border) */
+    color: var(--text-faint);
+    font-family: var(--mono);
+}
+.dtp-gap { width: 8px; }
+
+.dtp-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.dtp-flex { flex: 1; }
+
+.dtp-btn {
+    padding: 6px 12px;
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.13s, border-color 0.13s, color 0.13s, opacity 0.13s;
+}
+.dtp-btn:hover { color: var(--text); border-color: var(--accent-dim); }
+
+.dtp-ok {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #001321;
+}
+.dtp-ok:hover:not(:disabled) { background: var(--accent-bright); border-color: var(--accent-bright); color: #001321; }
+.dtp-ok:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* When the composed value isn't a future time, flag the fields subtly */
+.dtp-popover.invalid .dtp-box input { border-color: #5a1c26; }
+
+.dtp-msg {
+    margin-top: 2px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    color: var(--red);
+    font-size: 11px;
+}
+.dtp-msg[hidden] { display: none; }
