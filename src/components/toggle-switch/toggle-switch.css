@@ -1,0 +1,5 @@
+/* ===== Toggle switch (entry: imports the split files) ===== */
+/* Parameters first so layout and visual can consume the custom properties. */
+@import "./toggle-switch.parameters.css";
+@import "./toggle-switch.layout.css";
+@import "./toggle-switch.visual.css";

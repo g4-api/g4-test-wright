@@ -1,0 +1,20 @@
+/* ===== Console drawer parameters (theme-ready custom properties) ===== */
+:root {
+    --console-background: var(--bg-1);
+    --console-border-color: var(--border);
+    --console-title-color: var(--text-faint);
+    --console-tool-background: var(--bg-2);
+    --console-tool-border-color: var(--border);
+    --console-tool-color: var(--text-dim);
+    --console-tool-hover-color: var(--text);
+    --console-tool-hover-border-color: var(--accent-dim);
+    --console-font-family: var(--mono);
+    --console-line-color: var(--text-dim);
+    --console-time-color: var(--text-faint);
+    --console-info-color: var(--accent-bright);
+    --console-pass-color: var(--green);
+    --console-fail-color: var(--red);
+    --console-warn-color: var(--amber);
+    --console-skip-color: var(--violet);
+    --console-muted-color: var(--text-faint);
+}

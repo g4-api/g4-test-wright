@@ -1,0 +1,43 @@
+/* ===== Console drawer visual (color, border, motion) ===== */
+.console-drawer {
+    background: var(--console-background);
+    border-top: 1px solid var(--console-border-color);
+}
+
+.console-head {
+    border-bottom: 1px solid var(--console-border-color);
+}
+
+.console-title {
+    color: var(--console-title-color);
+}
+
+/* Tools stay hidden until the drawer is hovered. */
+.console-tools {
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.console-drawer:hover .console-tools { opacity: 1; }
+
+.console-tool {
+    border: 1px solid var(--console-tool-border-color);
+    border-radius: 0;
+    background: var(--console-tool-background);
+    color: var(--console-tool-color);
+    cursor: pointer;
+    transition: all 0.13s;
+}
+.console-tool:hover { color: var(--console-tool-hover-color); border-color: var(--console-tool-hover-border-color); }
+
+.console-body {
+    font-family: var(--console-font-family);
+}
+
+.con-line { color: var(--console-line-color); }
+.con-time { color: var(--console-time-color); }
+.con-line.info    { color: var(--console-info-color); }
+.con-line.pass    { color: var(--console-pass-color); }
+.con-line.fail    { color: var(--console-fail-color); }
+.con-line.warn    { color: var(--console-warn-color); }
+.con-line.skip    { color: var(--console-skip-color); }
+.con-line.muted   { color: var(--console-muted-color); }

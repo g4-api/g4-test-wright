@@ -1,0 +1,3 @@
+/* ===== Dropdown visual ===== */
+/* The base intentionally has no surface styling: each dropdown panel
+   (interpreter-picker, mark-filter) provides its own background, border, and shadow. */

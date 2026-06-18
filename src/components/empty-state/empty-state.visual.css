@@ -1,0 +1,10 @@
+/* ===== Empty-state visual (color, border) ===== */
+.empty {
+    color: var(--empty-foreground);
+}
+.empty-icon {
+    border-radius: 0;
+    border: 1px dashed var(--empty-icon-border-color);
+    color: var(--empty-foreground);
+}
+.empty-title { color: var(--empty-title-color); }

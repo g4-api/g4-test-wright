@@ -1,0 +1,5 @@
+/* ===== Accordion (entry: imports the split files) ===== */
+/* Parameters first so layout and visual can consume the custom properties. */
+@import "./accordion.parameters.css";
+@import "./accordion.layout.css";
+@import "./accordion.visual.css";

@@ -8,6 +8,11 @@
     <link rel="stylesheet" href="./components/modal/modal.css" />
     <link rel="stylesheet" href="./components/mark-filter/mark-filter.css" />
     <link rel="stylesheet" href="./components/interpreter-picker/interpreter-picker.css" />
+    <link rel="stylesheet" href="./components/toggle-switch/toggle-switch.css" />
+    <link rel="stylesheet" href="./components/empty-state/empty-state.css" />
+    <link rel="stylesheet" href="./components/dropdown/dropdown.css" />
+    <link rel="stylesheet" href="./components/console-drawer/console-drawer.css" />
+    <link rel="stylesheet" href="./components/accordion/accordion.css" />
 </head>
 <body>
     <div class="app">
@@ -34,15 +39,6 @@
                     <svg class="mark-caret" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="11" height="11" fill="currentColor" aria-hidden="true">
                         <path d="M320 432c-8.2 0-16.4-3.1-22.6-9.4l-160-160c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L320 354.7l137.4-137.4c12.5-12.5 32.8-12.5 45.3 0s12.5 32.8 0 45.3l-160 160C336.4 428.9 328.2 432 320 432z"/>
                     </svg>
-                </button>
-            </div>
-
-            <!-- Interpreter dropdown panel (positioned under the trigger) -->
-            <div class="interp-panel" id="interp-panel" hidden>
-                <div class="interp-options" id="interp-options"></div>
-                <button type="button" class="interp-option interp-browse" id="interp-browse">
-                    <span class="interp-name">Browse…</span>
-                    <span class="interp-meta">choose a python executable</span>
                 </button>
             </div>
 
@@ -296,14 +292,6 @@
         <!-- ----- Console drawer (collapsible, above the status bar) ----- -->
         <section class="console-drawer" id="console-drawer" hidden>
             <div class="drawer-resizer" id="drawer-resizer" title="Drag to resize"></div>
-            <div class="console-head">
-                <span class="console-title">Console</span>
-                <div class="console-tools">
-                    <button id="btn-copy-console" class="console-tool" title="Copy output">Copy</button>
-                    <button id="btn-clear-console" class="console-tool" title="Clear output">Clear</button>
-                </div>
-            </div>
-            <div class="console-body" id="console-body"></div>
         </section>
 
         <!-- ----- Status bar (always visible) ----- -->
@@ -337,29 +325,6 @@
         <div class="edge-handle edge-right" id="edge-repo" title="Show repository"></div>
         <div class="edge-handle edge-bottom" id="edge-console" title="Show console"></div>
 
-        <!-- ----- Floating mark-filter dropdown (fixed-positioned) ----- -->
-        <div class="mark-panel" id="mark-panel" hidden>
-            <input id="mark-search" class="mark-search input" type="text" placeholder="Search marks..." />
-            <div class="mark-panel-actions">
-                <button type="button" id="mark-select-all" class="btn btn-ghost btn-sm">Select all</button>
-                <button type="button" id="mark-clear" class="btn btn-ghost btn-sm">Clear</button>
-            </div>
-            <div class="mark-options" id="mark-options"></div>
-        </div>
-
-        <!-- ----- Themed confirm dialog ----- -->
-        <div class="modal-overlay" id="modal-overlay" hidden>
-            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-                <h3 class="modal-title" id="modal-title"></h3>
-                <p class="modal-message" id="modal-message"></p>
-                <input class="modal-input" id="modal-input" type="text" autocomplete="off" spellcheck="false" hidden>
-                <div class="modal-actions">
-                    <button type="button" class="btn btn-ghost" id="modal-cancel">Cancel</button>
-                    <button type="button" class="btn btn-primary" id="modal-confirm">Confirm</button>
-                </div>
-            </div>
-        </div>
-
         <!-- ----- Report viewer ----- -->
         <div class="modal-overlay" id="report-overlay" hidden>
             <div class="report-viewer" role="dialog" aria-modal="true" aria-label="Report viewer">
@@ -374,7 +339,34 @@
     </div>
 
     <script src="./components/date-picker/date-picker.js"></script>
+    <script src="./components/toggle-switch/toggle-switch.js"></script>
+    <script src="./components/empty-state/empty-state.js"></script>
+    <script src="./components/modal/modal.js"></script>
+    <script src="./components/dropdown/dropdown.js"></script>
+    <script src="./components/interpreter-picker/interpreter-picker.js"></script>
+    <script src="./components/mark-filter/mark-filter.js"></script>
+    <script src="./components/console-drawer/console-drawer.js"></script>
+    <script src="./components/accordion/accordion.js"></script>
     <script src="./js/pytest-client.js"></script>
+
+    <!-- Renderer feature modules (classic scripts, shared global scope). -->
+    <!-- Order is not behavior-critical: cross-file calls run after DOMContentLoaded, -->
+    <!-- and renderer.js (state + boot) loads last. -->
+    <script src="./js/renderer-utils.js"></script>
+    <script src="./js/renderer-console.js"></script>
+    <script src="./js/renderer-dialogs.js"></script>
+    <script src="./js/renderer-interpreters.js"></script>
+    <script src="./js/renderer-marks.js"></script>
+    <script src="./js/renderer-tree.js"></script>
+    <script src="./js/renderer-plan.js"></script>
+    <script src="./js/renderer-plan-files.js"></script>
+    <script src="./js/renderer-reports.js"></script>
+    <script src="./js/renderer-allure.js"></script>
+    <script src="./js/renderer-accordion.js"></script>
+    <script src="./js/renderer-schedule.js"></script>
+    <script src="./js/renderer-runner.js"></script>
+    <script src="./js/renderer-layout.js"></script>
+    <script src="./js/renderer-persistence.js"></script>
     <script src="./js/renderer.js"></script>
 </body>
 </html>

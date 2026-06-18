@@ -1,0 +1,11 @@
+/* ===== Toggle switch parameters (theme-ready custom properties) ===== */
+/* Component-scoped variables map to the global theme so the visual layer
+   stays theme-ready. */
+:root {
+    --switch-foreground: var(--text-dim);
+    --switch-track-background: var(--bg-4);
+    --switch-track-border-color: var(--border);
+    --switch-knob-background: var(--text-faint);
+    --switch-on-foreground: var(--green);
+    --switch-on-track-background: rgba(52, 211, 153, 0.22);
+}

@@ -1,0 +1,25 @@
+/* ===== Toggle switch layout (structure only) ===== */
+.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.switch-track {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    flex-shrink: 0;
+}
+.switch-knob {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 14px;
+    height: 14px;
+}
+.switch.on .switch-knob {
+    left: 17px;
+}

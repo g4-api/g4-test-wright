@@ -1,0 +1,5 @@
+/* ===== Empty-state placeholder (entry: imports the split files) ===== */
+/* Parameters first so layout and visual can consume the custom properties. */
+@import "./empty-state.parameters.css";
+@import "./empty-state.layout.css";
+@import "./empty-state.visual.css";

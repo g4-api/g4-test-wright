@@ -21,8 +21,6 @@
 .mark-caret { flex-shrink: 0; }
 
 .mark-panel {
-    position: fixed;
-    z-index: 50;
     width: 260px;
     max-height: 320px;
     display: flex;
@@ -30,8 +28,6 @@
     gap: 8px;
     padding: 10px;
 }
-
-.mark-panel[hidden] { display: none; }
 
 .mark-search {
     flex-shrink: 0;

@@ -1,0 +1,8 @@
+/* ===== Empty-state parameters (theme-ready custom properties) ===== */
+/* Component-scoped variables map to the global theme so the visual layer
+   stays theme-ready. */
+:root {
+    --empty-foreground: var(--text-faint);
+    --empty-title-color: var(--text-dim);
+    --empty-icon-border-color: var(--border);
+}

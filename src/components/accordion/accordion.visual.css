@@ -1,0 +1,32 @@
+/* ===== Accordion visual (color, border, motion) ===== */
+.acc-section {
+    border-bottom: 1px solid var(--accordion-border-color);
+    transition: flex-basis 0.22s ease;
+}
+
+.acc-header {
+    background: var(--accordion-header-background);
+    border: 0;
+    border-bottom: 1px solid var(--accordion-border-color);
+    color: var(--accordion-header-color);
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+.acc-header:hover { background: var(--accordion-header-hover-background); color: var(--accordion-header-hover-color); }
+.acc-caret {
+    transition: transform 0.12s;
+}
+.acc-section:not(.collapsed) .acc-caret { transform: rotate(90deg); }
+
+.acc-resizer {
+    background: var(--accordion-sash-background);
+    cursor: row-resize;
+}
+.acc-resizer::before {
+    content: '';
+}
+.acc-resizer.dragging,
+.acc-resizer:hover { background: var(--accordion-sash-active-background); }
+/* Follow the pointer instantly while dragging the sash (no basis animation). */
+.repo:has(.acc-resizer.dragging) .acc-section { transition: none; }

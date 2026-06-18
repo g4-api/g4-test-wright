@@ -1,0 +1,29 @@
+/* ===== Toggle switch visual (color, border, motion) ===== */
+.switch {
+    background: transparent;
+    border: 0;
+    color: var(--switch-foreground);
+    font-family: inherit;
+    cursor: pointer;
+}
+.switch-label {
+    user-select: none;
+    transition: color 0.15s;
+}
+.switch-track {
+    background: var(--switch-track-background);
+    border: 1px solid var(--switch-track-border-color);
+    transition: background 0.15s, border-color 0.15s;
+}
+.switch-knob {
+    background: var(--switch-knob-background);
+    transition: left 0.15s, background 0.15s;
+}
+.switch.on .switch-label { color: var(--switch-on-foreground); }
+.switch.on .switch-track {
+    background: var(--switch-on-track-background);
+    border-color: var(--switch-on-foreground);
+}
+.switch.on .switch-knob {
+    background: var(--switch-on-foreground);
+}

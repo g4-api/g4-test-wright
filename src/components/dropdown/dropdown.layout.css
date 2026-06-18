@@ -1,0 +1,8 @@
+/* ===== Dropdown layout (shared floating-panel positioning) ===== */
+/* The panel is fixed-positioned; the dropdown JS sets left/top/width inline. */
+.dropdown-panel {
+    position: fixed;
+    z-index: var(--dropdown-z);
+}
+
+.dropdown-panel[hidden] { display: none; }

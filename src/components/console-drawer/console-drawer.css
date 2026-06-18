@@ -1,0 +1,5 @@
+/* ===== Console drawer (entry: imports the split files) ===== */
+/* Parameters first so layout and visual can consume the custom properties. */
+@import "./console-drawer.parameters.css";
+@import "./console-drawer.layout.css";
+@import "./console-drawer.visual.css";

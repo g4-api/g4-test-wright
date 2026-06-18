@@ -5,15 +5,11 @@
 .interp-label { direction: ltr; }   /* labels read left-to-right, unlike paths */
 
 .interp-panel {
-    position: fixed;
-    z-index: 50;
     max-height: 360px;
     display: flex;
     flex-direction: column;
     padding: 6px;
 }
-
-.interp-panel[hidden] { display: none; }
 
 .interp-options {
     overflow-y: auto;

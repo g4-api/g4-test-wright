@@ -1,0 +1,10 @@
+/* ===== Accordion parameters (theme-ready custom properties) ===== */
+:root {
+    --accordion-border-color: var(--border);
+    --accordion-header-background: var(--bg-2);
+    --accordion-header-color: var(--text-faint);
+    --accordion-header-hover-background: var(--bg-3);
+    --accordion-header-hover-color: var(--text-dim);
+    --accordion-sash-background: var(--border);
+    --accordion-sash-active-background: var(--accent);
+}

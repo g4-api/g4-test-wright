@@ -1,0 +1,19 @@
+/* ===== Empty-state layout (structure only) ===== */
+.empty {
+    flex: 1;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 10px;
+    text-align: center;
+    padding: 40px;
+}
+.empty-icon {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+}
+.empty-title { font-size: 15px; font-weight: 600; }
+.empty-sub { font-size: 12.5px; max-width: 280px; line-height: 1.5; }

@@ -146,68 +146,6 @@ body {
     border-left: 1px solid var(--border);
 }
 
-.acc-section {
-    border-bottom: 1px solid var(--border);
-    transition: flex-basis 0.22s ease;
-}
-
-.acc-header {
-    background: var(--bg-2);
-    border: 0;
-    border-bottom: 1px solid var(--border);
-    color: var(--text-faint);
-    font-family: inherit;
-    cursor: pointer;
-    transition: background 0.12s, color 0.12s;
-}
-.acc-header:hover { background: var(--bg-3); color: var(--text-dim); }
-.acc-caret {
-    transition: transform 0.12s;
-}
-.acc-section:not(.collapsed) .acc-caret { transform: rotate(90deg); }
-
-.acc-resizer {
-    background: var(--border);
-    cursor: row-resize;
-}
-.acc-resizer::before {
-    content: '';
-}
-.acc-resizer.dragging,
-.acc-resizer:hover { background: var(--accent); }
-/* Follow the pointer instantly while dragging the sash (no basis animation). */
-.repo:has(.acc-resizer.dragging) .acc-section { transition: none; }
-
-/* Switch-style toggle (green when on) */
-.switch {
-    background: transparent;
-    border: 0;
-    color: var(--text-dim);
-    font-family: inherit;
-    cursor: pointer;
-}
-.switch-label {
-    user-select: none;
-    transition: color 0.15s;
-}
-.switch-track {
-    background: var(--bg-4);
-    border: 1px solid var(--border);
-    transition: background 0.15s, border-color 0.15s;
-}
-.switch-knob {
-    background: var(--text-faint);
-    transition: left 0.15s, background 0.15s;
-}
-.switch.on .switch-label { color: var(--green); }
-.switch.on .switch-track {
-    background: rgba(52, 211, 153, 0.22);
-    border-color: var(--green);
-}
-.switch.on .switch-knob {
-    background: var(--green);
-}
-
 /* Report rows open on click (not draggable). */
 #reports-list .repo-item { cursor: pointer; }
 
@@ -617,61 +555,6 @@ input[type="checkbox"]:checked::after {
     0%, 100% { opacity: 0.25; }
     50%      { opacity: 1; }
 }
-
-/* ===== Empty states ===== */
-.empty {
-    color: var(--text-faint);
-}
-.empty-icon {
-    border-radius: 0;
-    border: 1px dashed var(--border);
-    color: var(--text-faint);
-}
-.empty-title { color: var(--text-dim); }
-
-/* ===== Console drawer (bottom) ===== */
-.console-drawer {
-    background: var(--bg-1);
-    border-top: 1px solid var(--border);
-}
-
-.console-head {
-    border-bottom: 1px solid var(--border);
-}
-
-.console-title {
-    color: var(--text-faint);
-}
-
-/* Tools are hidden until the panel is hovered */
-.console-tools {
-    opacity: 0;
-    transition: opacity 0.15s;
-}
-.console-drawer:hover .console-tools { opacity: 1; }
-
-.console-tool {
-    border: 1px solid var(--border);
-    border-radius: 0;
-    background: var(--bg-2);
-    color: var(--text-dim);
-    cursor: pointer;
-    transition: all 0.13s;
-}
-.console-tool:hover { color: var(--text); border-color: var(--accent-dim); }
-
-.console-body {
-    font-family: var(--mono);
-}
-
-.con-line { color: var(--text-dim); }
-.con-time { color: var(--text-faint); }
-.con-line.info    { color: var(--accent-bright); }
-.con-line.pass    { color: var(--green); }
-.con-line.fail    { color: var(--red); }
-.con-line.warn    { color: var(--amber); }
-.con-line.skip    { color: var(--violet); }
-.con-line.muted   { color: var(--text-faint); }
 
 /* ===== Status bar (always visible) ===== */
 .statusbar {
