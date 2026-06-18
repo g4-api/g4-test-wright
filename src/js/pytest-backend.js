@@ -202,7 +202,7 @@ async function findTests({ folderPath, expression, pythonPath } = {}) {
     }
 
     // Assemble the collector invocation (expression maps to pytest's -k).
-    const script = path.join(__dirname, '..', 'py', 'collect_pytest.py');
+    const script = getPythonScriptPath('collect_pytest.py');
     const argumentsList = [...prefixArguments, script, folder];
 
     if (normalizedExpression) {
@@ -215,7 +215,7 @@ async function findTests({ folderPath, expression, pythonPath } = {}) {
 
     // A non-zero exit is normal when some files fail to import, so ignore the exit
     // code and read the fenced JSON from stdout regardless.
-    const { error: collectionError, stdout } = await invokeProcess(command, argumentsList, {
+    const { error: collectionError, stdout, stderr } = await invokeProcess(command, argumentsList, {
         cwd: folder,
         timeout: 60000,
         maxBuffer: 1 << 24,
@@ -226,8 +226,13 @@ async function findTests({ folderPath, expression, pythonPath } = {}) {
     const fencedSections = stdout.split(COLLECT_MARK);
 
     if (fencedSections.length < 3) {
-        // Surface the process error (when present) so a missing pytest is easy to diagnose.
-        const errorDetail = collectionError?.message ? ` (${collectionError.message})` : '';
+        // Surface the real reason so packaging/path/import problems aren't hidden. Prefer the
+        // child's stderr (e.g. "can't open file ...", "No module named 'pytest'", a traceback's
+        // last line); fall back to the spawn error message.
+        const stderrText = stderr.trim();
+        const lastStderrLine = stderrText ? stderrText.split('\n').filter((line) => line.trim()).pop() : '';
+        const detailSource = lastStderrLine || collectionError?.message || '';
+        const errorDetail = detailSource ? ` (${detailSource.trim().slice(0, 600)})` : '';
 
         return newFailureResult(`Test collection produced no output${errorDetail}. Is pytest installed?`, commandLine);
     }
@@ -337,7 +342,7 @@ async function invokeTests({ rootdir, tests, pythonPath, parallel, reportsFolder
 
     // Assemble the run command and log it. Node ids are relative to the rootdir,
     // which is also the working directory, so they resolve correctly.
-    const script = path.join(__dirname, '..', 'py', 'run_pytest.py');
+    const script = getPythonScriptPath('run_pytest.py');
     const argumentsList = [...prefixArguments, script, rootDirectory, reportPath, parallel ? '1' : '0', allureDirectory, ...testIds];
     console.log(`[pytest.invokeTests] ${formatCommand([command, ...argumentsList])}`);
 
@@ -766,6 +771,26 @@ async function getInterpreterInformation(command, prefixArguments = []) {
 }
 
 /**
+ * Resolves a bundled Python helper script to a real on-disk path.
+ *
+ * Behavior:
+ * - In a packaged app the scripts live inside app.asar, which the spawned (external)
+ *   Python process cannot read; the build's `asarUnpack` rule copies them to
+ *   app.asar.unpacked, so this redirects the path there. A no-op in development.
+ *
+ * @param {string} scriptName - The helper file name (e.g. "collect_pytest.py").
+ * @returns {string} The on-disk path the Python interpreter can open.
+ *
+ * @remarks
+ * Compute-only: derives a path from __dirname and the name without touching state.
+ */
+function getPythonScriptPath(scriptName) {
+    const bundledPath = path.join(__dirname, '..', 'py', scriptName);
+
+    return bundledPath.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+}
+
+/**
  * Resolves the JUnit reports directory for a pytest run.
  *
  * Behavior:
@@ -830,27 +855,27 @@ async function getSystemInterpreter() {
 }
 
 /**
- * Runs a child process and resolves with its error and stdout (never rejects).
+ * Runs a child process and resolves with its error, stdout and stderr (never rejects).
  *
  * Behavior:
  * - Wraps Node's execFile in a Promise that always resolves.
  * - Defaults maxBuffer to 4 MiB; callers may override via options.
  * - A non-zero exit / spawn failure surfaces as `error` rather than a throw, so
- *   callers can inspect partial stdout regardless.
+ *   callers can inspect partial stdout/stderr regardless.
  *
  * @param {string} command - The executable to run.
  * @param {string[]} argumentsList - The argument list.
  * @param {object} [options] - execFile options (cwd, timeout, env, maxBuffer, ...).
- * @returns {Promise<{error: (Error|null), stdout: string}>} The result bundle.
+ * @returns {Promise<{error: (Error|null), stdout: string, stderr: string}>} The result bundle.
  *
  * @remarks
  * Compute-only: derives a result bundle from its inputs and owns no module-level state.
  */
 function invokeProcess(command, argumentsList, options = {}) {
-    // Resolve (never reject) so callers can read stdout even on a non-zero exit.
+    // Resolve (never reject) so callers can read stdout/stderr even on a non-zero exit.
     return new Promise((resolve) => {
-        execFile(command, argumentsList, { maxBuffer: 1 << 22, ...options }, (error, stdout) =>
-            resolve({ error, stdout: stdout || '' }));
+        execFile(command, argumentsList, { maxBuffer: 1 << 22, ...options }, (error, stdout, stderr) =>
+            resolve({ error, stdout: stdout || '', stderr: stderr || '' }));
     });
 }
 

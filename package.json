@@ -24,6 +24,9 @@
 		"executableName": "g4-test-wright",
 		"artifactName": "g4-test-wright-${version}-${os}-${arch}.${ext}",
 		"asar": true,
+		"asarUnpack": [
+			"src/py/**"
+		],
 		"directories": {
 			"output": "dist",
 			"buildResources": "build"
