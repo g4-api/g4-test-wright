@@ -1,15 +1,23 @@
 name: Build & Release
 
-# Push to main -> build all 6 binaries and publish/refresh the GitHub Release for the
-#   version in package.json (bump the version in package.json to cut a new release).
+# Push to main -> compute a fresh date-based version, build all 6 binaries, and publish a
+#   GitHub Release tagged with that version.
 # Run manually (workflow_dispatch) -> build all 6 binaries and upload them as workflow artifacts only.
+#
+# Versioning convention (mirrors g4-api/g4-vscode-extension):
+#   buildVersion = <yyyy.M>.<run_number>   e.g. 2025.6.42   (validated against ^\d+(\.\d+){2}$)
+#   tag_name     = v<buildVersion>         e.g. v2025.6.42
+#   release name = <artifactType> v<buildVersion>   e.g. Production v2025.6.42
+# The version is computed fresh on every run (no manual bump) and stamped into package.json.
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'README.md'
   workflow_dispatch:
 
-# Only one release run per ref; cancel older in-flight runs for the same ref.
+# Only one run per ref; cancel older in-flight runs for the same ref.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
@@ -18,8 +26,27 @@ permissions:
   contents: read
 
 jobs:
+  version:
+    name: Compute version
+    runs-on: ubuntu-latest
+    outputs:
+      buildVersion: ${{ steps.compute.outputs.version }}
+      artifactType: Production
+    steps:
+      - name: Compute build version
+        id: compute
+        shell: pwsh
+        run: |
+          $version = "$(Get-Date -Format 'yyyy.M').${{ github.run_number }}"
+          if (-not ($version -match '^\d+(\.\d+){2}$')) {
+            throw "Invalid version computed: $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Build version: $version"
+
   build:
     name: Build ${{ matrix.label }}
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -47,6 +74,16 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Stamp the computed version into package.json so the produced archives carry it.
+      - name: Stamp build version into package.json
+        shell: pwsh
+        run: |
+          $path = "package.json"
+          $json = Get-Content $path -Raw | ConvertFrom-Json
+          $json.version = "${{ needs.version.outputs.buildVersion }}"
+          $json | ConvertTo-Json -Depth 100 | Set-Content $path
+          Write-Host "package.json version set to ${{ needs.version.outputs.buildVersion }}"
 
       # Cache electron-builder's downloaded Electron/builder binaries to speed re-runs.
       - name: Cache electron-builder downloads
@@ -90,33 +127,23 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     # Publish a Release on pushes to main; manual (workflow_dispatch) runs only upload artifacts.
     if: github.event_name == 'push'
     permissions:
       contents: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Read app version from package.json
-        id: version
-        shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
 
-      # Tag/name come from package.json: same version refreshes its release assets,
-      # a bumped version cuts a new release.
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: G4 Test Wright v${{ steps.version.outputs.version }}
+          tag_name: v${{ needs.version.outputs.buildVersion }}
+          name: ${{ needs.version.outputs.artifactType }} v${{ needs.version.outputs.buildVersion }}
           target_commitish: ${{ github.sha }}
           files: artifacts/**/*
           generate_release_notes: true
