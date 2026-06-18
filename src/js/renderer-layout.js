@@ -4,21 +4,35 @@
  * Renderer layout: resizable panels, splits, drawer, edge handles, and wiring.
  */
 
-const SIDEBAR_BOUNDS = { min: 270, max: 460 };
+// Defines sidebar width limits so navigation remains usable while resizing.
+const SIDEBAR_WIDTH_BOUNDS = { minimum: 270, maximum: 460 };
 
-const REPO_BOUNDS = { min: 250, max: 460 };
+// Defines repository width limits so saved plan/report names remain readable.
+const REPOSITORY_WIDTH_BOUNDS = { minimum: 250, maximum: 460 };
 
-const COLLAPSE_OVERSHOOT = 40;   // drag this far past min to collapse the panel
+// Requires a deliberate drag beyond minimum width/height before collapsing a panel.
+const COLLAPSE_OVERSHOOT_PIXELS = 40;
 
-// Content-safe floor for each Tree/Plan pane (keeps plan row from breaking).
-const SPLIT_PX_FLOOR = 340;      // never below this, even if 1/3 is smaller
+// Keeps each Tree/Plan pane wide enough so plan rows do not wrap or break.
+const SPLIT_PANE_MINIMUM_WIDTH_PIXELS = 340;
 
-const DRAWER_MIN = 120;
+// Keeps the console drawer usable when restored from a collapsed state.
+const DRAWER_MINIMUM_HEIGHT_PIXELS = 120;
 
-const STATUSBAR_H = 34;
+// Reserves fixed vertical space for the status bar in drawer height calculations.
+const STATUS_BAR_HEIGHT_PIXELS = 34;
 
-// Smallest Tree+Plan area that still fits both panes at the floor.
-const MAIN_MIN = 2 * SPLIT_PX_FLOOR + 5;   // 5 = pane divider
+// Width of splitter tracks between resizable panes.
+const RESIZER_TRACK_WIDTH_PIXELS = 5;
+
+// Threshold that distinguishes a pure edge-handle click from a resize drag.
+const EDGE_HANDLE_DRAG_THRESHOLD_PIXELS = 3;
+
+// Allows the console drawer to occupy most, but not all, of the viewport height.
+const DRAWER_MAXIMUM_HEIGHT_RATIO = 0.85;
+
+// Smallest Tree+Plan area that still fits both panes at the configured floor.
+const MAIN_MINIMUM_WIDTH_PIXELS = 2 * SPLIT_PANE_MINIMUM_WIDTH_PIXELS + RESIZER_TRACK_WIDTH_PIXELS;
 
 /**
  * Makes a resizer element draggable, invoking onMove during the drag.
@@ -26,122 +40,181 @@ const MAIN_MIN = 2 * SPLIT_PX_FLOOR + 5;   // 5 = pane divider
  * @param {HTMLElement} resizer - The drag handle.
  * @param {Function} onMove - Called with each mousemove event.
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit DOM event state because each mousedown owns temporary document-level
+ * mousemove/mouseup listeners until the resize gesture completes.
  */
 function enableDraggable(resizer, onMove) {
-    resizer.addEventListener('mousedown', (event) => {
+    // Start captures document-level listeners so resizing continues even when the
+    // pointer leaves the narrow resizer track.
+    const onResizerMouseDown = (event) => {
         event.preventDefault();
+
         resizer.classList.add('dragging');
         document.body.style.userSelect = 'none';
 
-        const move = (moveEvent) => onMove(moveEvent);
-        const stop = () => {
+        // Move owns only live sizing updates; save is delayed until mouseup so
+        // persistence receives the final size rather than every intermediate pixel.
+        const onDocumentMouseMove = (moveEvent) => onMove(moveEvent);
+
+        // Stop restores selection, removes temporary document listeners, and persists
+        // the final geometry after the gesture completes.
+        const onDocumentMouseUp = () => {
             resizer.classList.remove('dragging');
             document.body.style.userSelect = '';
-            document.removeEventListener('mousemove', move);
-            document.removeEventListener('mouseup', stop);
+            document.removeEventListener('mousemove', onDocumentMouseMove);
+            document.removeEventListener('mouseup', onDocumentMouseUp);
             requestSave();
         };
-        document.addEventListener('mousemove', move);
-        document.addEventListener('mouseup', stop);
-    });
+
+        document.addEventListener('mousemove', onDocumentMouseMove);
+        document.addEventListener('mouseup', onDocumentMouseUp);
+    };
+
+    resizer.addEventListener('mousedown', onResizerMouseDown);
 }
 
 /**
- * Wires an edge handle: a click reopens to the previous size; a drag resizes live.
+ * Wires an edge handle that supports click-to-reopen and drag-to-resize.
  *
  * @param {HTMLElement} handle - The edge handle element.
  * @param {Function} onMove - Called with each move event while dragging.
- * @param {Function} onReopen - Called on a pure click (no drag).
+ * @param {Function} onReopen - Called on a pure click with no drag.
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit DOM event state because each mousedown owns the pointer origin and
+ * temporary document listeners used to classify click versus drag.
  */
 function enableEdgeHandle(handle, onMove, onReopen) {
-    handle.addEventListener('mousedown', (event) => {
+    // Start captures the origin used to distinguish a click-to-reopen from a drag resize.
+    const onHandleMouseDown = (event) => {
         event.preventDefault();
-        document.body.style.userSelect = 'none';
-        const start = { x: event.clientX, y: event.clientY };
-        let moved = false;
 
-        const move = (moveEvent) => {
-            if (!moved && (Math.abs(moveEvent.clientX - start.x) > 3 || Math.abs(moveEvent.clientY - start.y) > 3)) {
-                moved = true;
+        document.body.style.userSelect = 'none';
+
+        const start = { x: event.clientX, y: event.clientY };
+        let isMoved = false;
+
+        // Move upgrades the interaction to a resize only after the threshold is crossed;
+        // tiny pointer jitter keeps the gesture classified as a reopen click.
+        const onDocumentMouseMove = (moveEvent) => {
+            const isDeltaX = Math.abs(moveEvent.clientX - start.x) > EDGE_HANDLE_DRAG_THRESHOLD_PIXELS;
+            const isDeltaY = Math.abs(moveEvent.clientY - start.y) > EDGE_HANDLE_DRAG_THRESHOLD_PIXELS;
+            const isDragThresholdReached = isDeltaX || isDeltaY;
+
+            if (!isMoved && isDragThresholdReached) {
+                isMoved = true;
             }
 
-            if (moved) {
+            if (isMoved) {
                 onMove(moveEvent);
             }
         };
-        const stop = () => {
-            document.body.style.userSelect = '';
-            document.removeEventListener('mousemove', move);
-            document.removeEventListener('mouseup', stop);
 
-            if (!moved) {
-                onReopen();   // pure click → reopen to the previous size
+        // Stop removes the document listeners and makes the final click-vs-drag decision.
+        const onDocumentMouseUp = () => {
+            document.body.style.userSelect = '';
+            document.removeEventListener('mousemove', onDocumentMouseMove);
+            document.removeEventListener('mouseup', onDocumentMouseUp);
+
+            if (!isMoved) {
+                onReopen();
             }
 
             requestSave();
         };
-        document.addEventListener('mousemove', move);
-        document.addEventListener('mouseup', stop);
-    });
+
+        document.addEventListener('mousemove', onDocumentMouseMove);
+        document.addEventListener('mouseup', onDocumentMouseUp);
+    };
+
+    handle.addEventListener('mousedown', onHandleMouseDown);
 }
 
 /**
  * Returns the body container's current width.
  *
  * @returns {number} The width in pixels.
+ *
+ * @remarks
+ * Uses explicit DOM context because the layout calculation depends on the current
+ * rendered body width.
  */
 function getBodyWidth() {
     return document.querySelector('.body').clientWidth;
 }
 
 /**
- * Returns the widest the repo panel may be while keeping Tree+Plan >= MAIN_MIN.
+ * Returns the widest the repository panel may be while keeping Tree+Plan usable.
  *
- * @returns {number} The max repo width.
+ * @returns {number} The maximum repository width in pixels.
+ *
+ * @remarks
+ * Uses explicit renderer state because visible panels consume fixed grid tracks that
+ * constrain the remaining Tree+Plan area.
  */
 function getRepoMax() {
-    const sidebarFixed = state.showSidebar ? runtime.uiSidebarW + 5 : 0;
-    return Math.min(REPO_BOUNDS.max, getBodyWidth() - MAIN_MIN - sidebarFixed - 5);
+    const sidebarFixedWidth = state.showSidebar
+        ? runtime.uiSidebarW + RESIZER_TRACK_WIDTH_PIXELS
+        : 0;
+
+    return Math.min(
+        REPOSITORY_WIDTH_BOUNDS.maximum,
+        getBodyWidth() - MAIN_MINIMUM_WIDTH_PIXELS - sidebarFixedWidth - RESIZER_TRACK_WIDTH_PIXELS
+    );
 }
 
 /**
- * Returns the widest the sidebar may be while keeping Tree+Plan >= MAIN_MIN.
+ * Returns the widest the sidebar may be while keeping Tree+Plan usable.
  *
- * @returns {number} The max sidebar width.
+ * @returns {number} The maximum sidebar width in pixels.
+ *
+ * @remarks
+ * Uses explicit renderer state because visible panels consume fixed grid tracks that
+ * constrain the remaining Tree+Plan area.
  */
 function getSidebarMax() {
-    const repoFixed = state.showRepo ? runtime.uiRepoW + 5 : 0;
-    return Math.min(SIDEBAR_BOUNDS.max, getBodyWidth() - MAIN_MIN - repoFixed - 5);
+    const repositoryFixedWidth = state.showRepo ? runtime.uiRepoW + RESIZER_TRACK_WIDTH_PIXELS : 0;
+
+    return Math.min(
+        SIDEBAR_WIDTH_BOUNDS.maximum,
+        getBodyWidth() - MAIN_MINIMUM_WIDTH_PIXELS - repositoryFixedWidth - RESIZER_TRACK_WIDTH_PIXELS
+    );
 }
 
 /**
- * On window resize, shrinks the side panels if they'd push the area below MAIN_MIN.
+ * On window resize, shrinks side panels if they would make Tree+Plan unusable.
  *
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because it clamps persisted panel widths to the currently
+ * available viewport and mutates layout state when needed.
  */
 function limitPanelsToArea() {
-    let changed = false;
+    let isChanged = false;
 
     if (state.showSidebar) {
-        const maximum = Math.max(SIDEBAR_BOUNDS.min, getSidebarMax());
+        const maximum = Math.max(SIDEBAR_WIDTH_BOUNDS.minimum, getSidebarMax());
 
         if (runtime.uiSidebarW > maximum) {
             runtime.uiSidebarW = maximum;
-            changed = true;
+            isChanged = true;
         }
     }
 
     if (state.showRepo) {
-        const maximum = Math.max(REPO_BOUNDS.min, getRepoMax());
+        const maximum = Math.max(REPOSITORY_WIDTH_BOUNDS.minimum, getRepoMax());
 
         if (runtime.uiRepoW > maximum) {
             runtime.uiRepoW = maximum;
-            changed = true;
+            isChanged = true;
         }
     }
 
-    if (changed) {
+    if (isChanged) {
         updateBodyGrid();
     }
 }
@@ -150,33 +223,48 @@ function limitPanelsToArea() {
  * Wires all resizers, edge handles, and the window-resize fit-up.
  *
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer context because it attaches persistent layout event listeners
+ * to global UI elements and routes every gesture into shared layout state.
  */
 function registerResizers() {
-    // Horizontal: sidebar width (collapses if dragged past min). clientX = right edge.
+    const mainSplit = document.querySelector('.main-split');
+
+    // Sidebar drag uses clientX as the sidebar's right edge and may collapse past minimum.
     enableDraggable(elements['resizer-left'], (event) => resizeSidebar(event.clientX));
 
-    // Horizontal: repository width (collapses if dragged past min). Hugs right edge.
+    // Repository drag is measured from the right viewport edge and may collapse past minimum.
     enableDraggable(elements['resizer-right'], (event) => resizeRepo(event.clientX));
 
-    enableEdgeHandle(elements['edge-sidebar'], (event) => resizeSidebar(event.clientX),
-        () => { state.showSidebar = true; updateBodyGrid(); showLayoutToggles(); });
-    enableEdgeHandle(elements['edge-repo'], (event) => resizeRepo(event.clientX),
-        () => { state.showRepo = true; updateBodyGrid(); showLayoutToggles(); });
-    enableEdgeHandle(elements['edge-console'], (event) => resizeDrawer(event.clientY),
-        () => { state.consoleOpen = true; showConsoleState(); });
+    // Collapsed edge handles reopen on click or resize live after a real drag threshold.
+    enableEdgeHandle(elements['edge-sidebar'], (event) => resizeSidebar(event.clientX), () => {
+        state.showSidebar = true;
+        updateBodyGrid();
+        showLayoutToggles();
+    });
 
-    // Vertical: drawer height (collapses the console if dragged past min).
+    enableEdgeHandle(elements['edge-repo'], (event) => resizeRepo(event.clientX), () => {
+        state.showRepo = true;
+        updateBodyGrid();
+        showLayoutToggles();
+    });
+
+    enableEdgeHandle(elements['edge-console'], (event) => resizeDrawer(event.clientY), () => {
+        state.consoleOpen = true;
+        showConsoleState();
+    });
+
+    // Drawer drag uses clientY because the console grows upward from above the status bar.
     enableDraggable(elements['drawer-resizer'], (event) => resizeDrawer(event.clientY));
 
-    // Horizontal: Tree | Plan split. Raw width from the split's left edge;
-    // updateSplitGrid() clamps it to the 1/3-of-area (and px-floor) minimum.
-    const split = document.querySelector('.main-split');
+    // Tree/Plan split stores the raw left-pane width; updateSplitGrid applies the floor.
     enableDraggable(elements['pane-resizer'], (event) => {
-        runtime.uiSplitTreeW = event.clientX - split.getBoundingClientRect().left;
+        runtime.uiSplitTreeW = event.clientX - mainSplit.getBoundingClientRect().left;
         updateSplitGrid();
     });
 
-    // On window resize: keep side panels from squeezing the area, then re-clamp split.
+    // Window resize can invalidate persisted panel widths, split floors, and accordion heights.
     window.addEventListener('resize', () => {
         limitPanelsToArea();
         updateSplitGrid();
@@ -185,21 +273,25 @@ function registerResizers() {
 }
 
 /**
- * Live console-drawer resize; collapses it when dragged past min by the overshoot.
+ * Resizes the console drawer and collapses it when dragged past minimum by the overshoot.
  *
  * @param {number} pointerY - The pointer's Y coordinate.
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because the drag mutates console visibility, persisted
+ * drawer height, and the drawer element's inline height.
  */
 function resizeDrawer(pointerY) {
-    const drawerBottom = window.innerHeight - STATUSBAR_H;
-    const maxHeight = Math.round(window.innerHeight * 0.85);   // allow a tall console
+    const drawerBottom = window.innerHeight - STATUS_BAR_HEIGHT_PIXELS;
+    const maximumHeight = Math.round(window.innerHeight * DRAWER_MAXIMUM_HEIGHT_RATIO);
     const height = drawerBottom - pointerY;
 
-    if (height < DRAWER_MIN - COLLAPSE_OVERSHOOT) {
+    if (height < DRAWER_MINIMUM_HEIGHT_PIXELS - COLLAPSE_OVERSHOOT_PIXELS) {
         state.consoleOpen = false;
     } else {
         state.consoleOpen = true;
-        runtime.consoleHeightPx = limitNumber(height, DRAWER_MIN, maxHeight);
+        runtime.consoleHeightPx = limitNumber(height, DRAWER_MINIMUM_HEIGHT_PIXELS, maximumHeight);
         elements['console-drawer'].style.height = `${runtime.consoleHeightPx}px`;
     }
 
@@ -207,19 +299,27 @@ function resizeDrawer(pointerY) {
 }
 
 /**
- * Live repo resize; collapses the panel when dragged past min by the overshoot.
+ * Resizes the repository panel and collapses it when dragged past minimum by the overshoot.
  *
  * @param {number} pointerX - The pointer's X coordinate.
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because the drag mutates repository visibility and
+ * persisted repository width before updating the grid.
  */
 function resizeRepo(pointerX) {
     const width = window.innerWidth - pointerX;
 
-    if (width < REPO_BOUNDS.min - COLLAPSE_OVERSHOOT) {
+    if (width < REPOSITORY_WIDTH_BOUNDS.minimum - COLLAPSE_OVERSHOOT_PIXELS) {
         state.showRepo = false;
     } else {
         state.showRepo = true;
-        runtime.uiRepoW = limitNumber(width, REPO_BOUNDS.min, Math.max(REPO_BOUNDS.min, getRepoMax()));
+        runtime.uiRepoW = limitNumber(
+            width,
+            REPOSITORY_WIDTH_BOUNDS.minimum,
+            Math.max(REPOSITORY_WIDTH_BOUNDS.minimum, getRepoMax())
+        );
     }
 
     updateBodyGrid();
@@ -227,17 +327,25 @@ function resizeRepo(pointerX) {
 }
 
 /**
- * Live sidebar resize; collapses the panel when dragged past min by the overshoot.
+ * Resizes the sidebar and collapses it when dragged past minimum by the overshoot.
  *
- * @param {number} pointerX - The pointer's X coordinate (the panel's right edge).
+ * @param {number} pointerX - The pointer's X coordinate, matching the sidebar's right edge.
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because the drag mutates sidebar visibility and persisted
+ * sidebar width before updating the grid.
  */
 function resizeSidebar(pointerX) {
-    if (pointerX < SIDEBAR_BOUNDS.min - COLLAPSE_OVERSHOOT) {
+    if (pointerX < SIDEBAR_WIDTH_BOUNDS.minimum - COLLAPSE_OVERSHOOT_PIXELS) {
         state.showSidebar = false;
     } else {
         state.showSidebar = true;
-        runtime.uiSidebarW = limitNumber(pointerX, SIDEBAR_BOUNDS.min, Math.max(SIDEBAR_BOUNDS.min, getSidebarMax()));
+        runtime.uiSidebarW = limitNumber(
+            pointerX,
+            SIDEBAR_WIDTH_BOUNDS.minimum,
+            Math.max(SIDEBAR_WIDTH_BOUNDS.minimum, getSidebarMax())
+        );
     }
 
     updateBodyGrid();
@@ -245,20 +353,29 @@ function resizeSidebar(pointerX) {
 }
 
 /**
- * Reflects the sidebar/repo visibility on their status-bar toggle buttons.
+ * Reflects the sidebar/repository visibility on their status-bar toggle buttons.
  *
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because the toggle buttons mirror panel visibility owned
+ * by the shared layout state.
  */
 function showLayoutToggles() {
     elements['toggle-sidebar'].classList.toggle('active', state.showSidebar);
     elements['toggle-repo'].classList.toggle('active', state.showRepo);
-    // The console (bottom) button's active state is driven by showConsoleState.
+
+    // Console button state is driven by showConsoleState because it also owns unread state.
 }
 
 /**
- * Toggles the repo panel's visibility.
+ * Toggles the repository panel's visibility.
  *
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because this command mutates panel visibility, grid layout,
+ * toggle styling, and persisted layout data.
  */
 function switchRepo() {
     state.showRepo = !state.showRepo;
@@ -271,6 +388,10 @@ function switchRepo() {
  * Toggles the sidebar's visibility.
  *
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because this command mutates panel visibility, grid layout,
+ * toggle styling, and persisted layout data.
  */
 function switchSidebar() {
     state.showSidebar = !state.showSidebar;
@@ -282,23 +403,25 @@ function switchSidebar() {
 /**
  * Applies the body grid columns and panel collapse/edge-handle state.
  *
- * Behavior:
- * - Hidden side panels collapse to 0 tracks (kept as grid items so column
- *   mapping never shifts); re-enforces the split floor and re-fits the accordion.
- *
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because it reflects sidebar/repository visibility and
+ * persisted widths onto DOM grid tracks, edge handles, split layout, and accordion height.
  */
 function updateBodyGrid() {
-    // Hidden side panels collapse their width and resizer to 0 tracks (kept as
-    // grid items so column mapping never shifts); a .collapsed class hides the
-    // panel's border/padding so nothing peeks through.
-    const sidebarTrack = state.showSidebar ? `${runtime.uiSidebarW}px 5px` : '0px 0px';
-    const repoTrack = state.showRepo ? `5px ${runtime.uiRepoW}px` : '0px 0px';
-    document.querySelector('.body').style.gridTemplateColumns = `${sidebarTrack} 1fr ${repoTrack}`;
+    const sidebarTrack = state.showSidebar
+        ? `${runtime.uiSidebarW}px ${RESIZER_TRACK_WIDTH_PIXELS}px`
+        : '0px 0px';
+    const repositoryTrack = state.showRepo
+        ? `${RESIZER_TRACK_WIDTH_PIXELS}px ${runtime.uiRepoW}px`
+        : '0px 0px';
+
+    // Hidden side panels stay in the grid as zero-width tracks so column mapping never shifts.
+    document.querySelector('.body').style.gridTemplateColumns = `${sidebarTrack} 1fr ${repositoryTrack}`;
     elements['sidebar'].classList.toggle('collapsed', !state.showSidebar);
     elements['repo'].classList.toggle('collapsed', !state.showRepo);
 
-    // Edge handles appear only while their panel is collapsed.
     if (elements['edge-sidebar']) {
         elements['edge-sidebar'].classList.toggle('visible', !state.showSidebar);
     }
@@ -307,20 +430,19 @@ function updateBodyGrid() {
         elements['edge-repo'].classList.toggle('visible', !state.showRepo);
     }
 
-    // The split-area width just changed → re-enforce the Tree/Plan 1/3 minimum.
+    // Grid width changes can invalidate the split floor and accordion section heights.
     updateSplitGrid();
-    // Showing/hiding panels or the drawer changes the repo's height → re-fit sections.
     updateAccordionLayout();
 }
 
 /**
- * Applies the Tree|Plan split, keeping each pane >= 1/3 of the area (and floor).
- *
- * Behavior:
- * - Only enforced once the divider has been dragged; the un-dragged default keeps
- *   the CSS even 1fr/1fr split.
+ * Applies the Tree/Plan split while keeping each pane above its readable floor.
  *
  * @returns {void}
+ *
+ * @remarks
+ * Uses explicit renderer state because it reads the persisted split width and writes the
+ * current main split grid columns.
  */
 function updateSplitGrid() {
     const split = document.querySelector('.main-split');
@@ -335,14 +457,14 @@ function updateSplitGrid() {
         return;
     }
 
-    const min = Math.max(SPLIT_PX_FLOOR, Math.round(width / 3));
-    const max = width - min - 5;     // 5 = divider track
+    const minimum = Math.max(SPLIT_PANE_MINIMUM_WIDTH_PIXELS, Math.round(width / 3));
+    const maximum = width - minimum - RESIZER_TRACK_WIDTH_PIXELS;
 
-    if (max < min) {                 // area too small to honor both mins
-        split.style.gridTemplateColumns = '1fr 5px 1fr';
+    if (maximum < minimum) {
+        split.style.gridTemplateColumns = `1fr ${RESIZER_TRACK_WIDTH_PIXELS}px 1fr`;
         return;
     }
 
-    runtime.uiSplitTreeW = limitNumber(runtime.uiSplitTreeW, min, max);
-    split.style.gridTemplateColumns = `${runtime.uiSplitTreeW}px 5px 1fr`;
+    runtime.uiSplitTreeW = limitNumber(runtime.uiSplitTreeW, minimum, maximum);
+    split.style.gridTemplateColumns = `${runtime.uiSplitTreeW}px ${RESIZER_TRACK_WIDTH_PIXELS}px 1fr`;
 }

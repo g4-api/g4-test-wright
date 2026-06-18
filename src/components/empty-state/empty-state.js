@@ -5,7 +5,7 @@
  *
  * Usage:  newEmptyState({ icon, title, subtitle }) -> HTMLElement
  *
- * Pure DOM — no app state. Styles live in empty-state.css.
+ * Pure DOM - no app state. Styles live in empty-state.css.
  */
 (function () {
     /**

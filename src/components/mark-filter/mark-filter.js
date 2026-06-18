@@ -10,7 +10,7 @@
  *
  * The component owns the panel DOM, search box, and option rendering; the app owns the
  * mark selection and reacts through the callbacks. getItems() returns the full mark list
- * (in display order) as [{ name, count, selected }]. Pure DOM — no app state. Styles live
+ * (in display order) as [{ name, count, selected }]. Pure DOM - no app state. Styles live
  * in mark-filter.css (+ dropdown.css).
  */
 (function () {
@@ -51,18 +51,27 @@
             searchText: ''
         };
 
-        // The items currently visible under the search query.
+        // Derive the visible rows from the latest app-owned item list and this
+        // component's search text; it does not mutate either source.
         const getVisibleItems = () => {
             const query = context.searchText.trim().toLowerCase();
 
-            return context.items.filter((item) => !query || item.name.toLowerCase().includes(query));
+            return context.items.filter((item) => {
+                const isSearchEmpty = !query;
+                const isNameMatching = item.name.toLowerCase().includes(query);
+
+                return isSearchEmpty || isNameMatching;
+            });
         };
 
-        // Builds one mark option row (checkbox + name + count).
+        // Build one mark option row. The checkbox change is forwarded to the app,
+        // which owns the selected state and later calls refresh() to reflect it.
         const newOptionRow = (item) => {
             const row = document.createElement('label');
-            row.className = `mark-option${item.selected ? ' checked' : ''}`;
+            row.className = 'mark-option';
             row.dataset.mark = item.name;
+
+            row.classList.toggle('checked', item.selected);
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
@@ -79,39 +88,58 @@
             row.appendChild(checkbox);
             row.appendChild(nameSpan);
             row.appendChild(countSpan);
-            checkbox.addEventListener('change', () => onToggle(item.name));
+
+            // Checkbox changes are routed to the app, which owns the selected mark set.
+            const onCheckboxChange = () => onToggle(item.name);
+
+            checkbox.addEventListener('change', onCheckboxChange);
 
             return row;
         };
 
-        // Full (re)build of the option rows; used on open and on every search change.
-        const renderOptions = () => {
+        // Full rebuild owns the list DOM after open/search changes while preserving the
+        // app-owned selection data in context.items.
+        const showOptions = () => {
             const visible = getVisibleItems();
             context.optionsBox.innerHTML = '';
 
             if (visible.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'mark-options-empty';
-                empty.textContent = context.items.length === 0 ? 'No marks discovered.' : 'No marks match.';
+                const isMarkListEmpty = context.items.length === 0;
+                let emptyText = 'No marks match.';
+
+                if (isMarkListEmpty) {
+                    emptyText = 'No marks discovered.';
+                }
+
+                empty.textContent = emptyText;
                 context.optionsBox.appendChild(empty);
 
                 return;
             }
 
-            visible.forEach((item) => context.optionsBox.appendChild(newOptionRow(item)));
+            visible.forEach((item) => {
+                context.optionsBox.appendChild(newOptionRow(item));
+            });
         };
 
-        // Sync checked state onto existing rows without reordering (after a toggle re-render).
-        const syncChecked = () => {
+        // Sync checked state onto existing rows without reordering, so a toggle refresh
+        // preserves the user's current search result order and scroll position.
+        const updateCheckedRows = () => {
             context.optionsBox.querySelectorAll('.mark-option').forEach((row) => {
                 const item = context.items.find((candidate) => candidate.name === row.dataset.mark);
-                const selected = item ? item.selected : false;
+                let isSelected = false;
 
-                row.classList.toggle('checked', selected);
+                if (item) {
+                    isSelected = item.selected;
+                }
+
+                row.classList.toggle('checked', isSelected);
                 const checkbox = row.querySelector('input');
 
                 if (checkbox) {
-                    checkbox.checked = selected;
+                    checkbox.checked = isSelected;
                 }
             });
         };
@@ -121,26 +149,35 @@
             panel,
             repositionTargets,
             onOpen: () => {
+                // Opening starts a fresh search session over the latest app-owned marks.
                 context.searchText = '';
                 context.searchInput.value = '';
                 context.items = getItems() || [];
-                renderOptions();
+                showOptions();
                 context.searchInput.focus();
             }
         });
 
-        context.searchInput.addEventListener('input', (event) => {
+        // Search input owns only local filtering text; selection state remains with the app.
+        const onSearchInput = (event) => {
             context.searchText = event.target.value;
-            renderOptions();
-        });
+            showOptions();
+        };
 
-        panel.querySelector('.mark-select-all').addEventListener('click', () => {
+        context.searchInput.addEventListener('input', onSearchInput);
+
+        // Select-all applies to the currently visible search result set, not hidden marks.
+        const onSelectAllClick = () => {
             onSelectAll(getVisibleItems().map((item) => item.name));
-        });
+        };
 
-        panel.querySelector('.mark-clear').addEventListener('click', () => {
+        // Clear is forwarded to the app because the component does not own selected state.
+        const onClearClick = () => {
             onClear();
-        });
+        };
+
+        panel.querySelector('.mark-select-all').addEventListener('click', onSelectAllClick);
+        panel.querySelector('.mark-clear').addEventListener('click', onClearClick);
 
         /**
          * Re-reads items, updates the trigger label/disabled, and (when open) syncs checked rows.
@@ -164,7 +201,7 @@
             }
 
             if (dropdown.isOpen()) {
-                syncChecked();
+                updateCheckedRows();
             }
         };
 

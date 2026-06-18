@@ -10,10 +10,13 @@
  *   dropdown.toggle();  dropdown.open();  dropdown.close();  dropdown.isOpen();
  *
  * The caller supplies the trigger and a panel element; the panel is tagged with
- * `dropdown-panel` and attached to <body>. Pure DOM — no app state. Shared panel
+ * `dropdown-panel` and attached to <body>. Pure DOM - no app state. Shared panel
  * positioning lives in dropdown.css.
  */
 (function () {
+    // Minimum viewport margin used when a flipped dropdown would otherwise touch the edge.
+    const VIEWPORT_MARGIN_PIXELS = 8;
+
     /**
      * Wires dropdown open/close/positioning around a trigger and a floating panel.
      *
@@ -32,7 +35,7 @@
     function newDropdown(options) {
         const { trigger, panel, gap = 4, repositionTargets = [], onOpen = () => {}, onClose = () => {} } = options;
 
-        let open = false;
+        let isPanelOpen = false;
 
         panel.classList.add('dropdown-panel');
         panel.hidden = true;
@@ -40,58 +43,57 @@
 
         // Anchor the panel under the trigger, flipping above when it would overflow the viewport.
         const reposition = () => {
-            const rect = trigger.getBoundingClientRect();
+            const triggerRectangle = trigger.getBoundingClientRect();
 
-            panel.style.width = `${rect.width}px`;
-            panel.style.left = `${rect.left}px`;
+            panel.style.width = `${triggerRectangle.width}px`;
+            panel.style.left = `${triggerRectangle.left}px`;
 
-            const spaceBelow = window.innerHeight - rect.bottom;
+            const spaceBelow = window.innerHeight - triggerRectangle.bottom;
             const panelHeight = panel.offsetHeight;
+            const isBelowOverflowing = spaceBelow < panelHeight + gap;
+            const isMoreRoomAbove = triggerRectangle.top > spaceBelow;
+            const isAbovePlacementPreferred = isBelowOverflowing && isMoreRoomAbove;
 
-            if (spaceBelow < panelHeight + gap && rect.top > spaceBelow) {
-                panel.style.top = `${Math.max(8, rect.top - panelHeight - gap)}px`;
+            if (isAbovePlacementPreferred) {
+                panel.style.top = `${Math.max(VIEWPORT_MARGIN_PIXELS, triggerRectangle.top - panelHeight - gap)}px`;
             } else {
-                panel.style.top = `${rect.bottom + gap}px`;
+                panel.style.top = `${triggerRectangle.bottom + gap}px`;
             }
         };
 
-        // Dismiss when a pointer press lands outside both the panel and the trigger.
+        // Document mousedown continues the open flow by dismissing only when the
+        // pointer lands outside both owned elements.
         const onOutside = (event) => {
-            if (!panel.contains(event.target) && !trigger.contains(event.target)) {
-                closePanel();
+            const isInsidePanel = panel.contains(event.target);
+            const isInsideTrigger = trigger.contains(event.target);
+
+            if (!isInsidePanel && !isInsideTrigger) {
+                hidePanel();
             }
         };
 
+        // Escape is a temporary document listener owned by the current open panel.
         const onEscape = (event) => {
             if (event.key === 'Escape') {
-                closePanel();
+                hidePanel();
             }
         };
 
-        function openPanel() {
-            if (open) {
+        /**
+         * Hides the panel and removes every temporary listener installed by showPanel.
+         *
+         * @returns {void}
+         *
+         * @remarks
+         * Uses explicit closure context because the dropdown owns its open flag, panel DOM,
+         * trigger class, and document/window listeners.
+         */
+        function hidePanel() {
+            if (!isPanelOpen) {
                 return;
             }
 
-            open = true;
-            panel.hidden = false;
-            trigger.classList.add('open');
-            reposition();
-
-            document.addEventListener('mousedown', onOutside);
-            document.addEventListener('keydown', onEscape);
-            window.addEventListener('resize', reposition);
-            repositionTargets.forEach((target) => target.addEventListener('scroll', reposition));
-
-            onOpen();
-        }
-
-        function closePanel() {
-            if (!open) {
-                return;
-            }
-
-            open = false;
+            isPanelOpen = false;
             panel.hidden = true;
             trigger.classList.remove('open');
 
@@ -103,20 +105,63 @@
             onClose();
         }
 
-        // Toggle from the trigger (a disabled trigger never fires click, so it stays closed).
-        trigger.addEventListener('click', () => {
-            if (open) {
-                closePanel();
-            } else {
-                openPanel();
+        /**
+         * Shows the panel, positions it, and installs temporary dismissal/reposition listeners.
+         *
+         * @returns {void}
+         *
+         * @remarks
+         * Uses explicit closure context because opening mutates the shared panel state and owns
+         * the cleanup responsibility that closePanel later performs.
+         */
+        function showPanel() {
+            if (isPanelOpen) {
+                return;
             }
-        });
+
+            isPanelOpen = true;
+            panel.hidden = false;
+            trigger.classList.add('open');
+            reposition();
+
+            // These listeners are active only while the panel is open; hidePanel removes
+            // them regardless of whether dismissal comes from click, Escape, or API close().
+            document.addEventListener('mousedown', onOutside);
+            document.addEventListener('keydown', onEscape);
+            window.addEventListener('resize', reposition);
+            repositionTargets.forEach((target) => target.addEventListener('scroll', reposition));
+
+            onOpen();
+        }
+
+        // Trigger click is the user-owned toggle point; browser-disabled triggers never
+        // dispatch it, so disabled dropdowns stay closed without extra guards.
+        const onTriggerClick = () => {
+            if (isPanelOpen) {
+                hidePanel();
+            } else {
+                showPanel();
+            }
+        };
+
+        trigger.addEventListener('click', onTriggerClick);
+
+        // Programmatic toggle follows the same open/close paths as the trigger, preserving
+        // listener setup and teardown behavior for API callers.
+        const updatePanelVisibility = () => {
+            if (isPanelOpen) {
+                hidePanel();
+                return;
+            }
+
+            showPanel();
+        };
 
         return {
-            open: openPanel,
-            close: closePanel,
-            toggle: () => (open ? closePanel() : openPanel()),
-            isOpen: () => open,
+            open: showPanel,
+            close: hidePanel,
+            toggle: updatePanelVisibility,
+            isOpen: () => isPanelOpen,
             reposition
         };
     }

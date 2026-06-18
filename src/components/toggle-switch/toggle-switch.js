@@ -7,7 +7,7 @@
  * Usage:  const toggle = newToggleSwitch(button, { onChange });
  *         toggle.set(true);   // sync visual from app state
  *
- * Pure DOM — no app state. Styles live in toggle-switch.css.
+ * Pure DOM - no app state. Styles live in toggle-switch.css.
  */
 (function () {
     /**
@@ -20,31 +20,41 @@
      * @param {HTMLElement} button - The host `.switch` button.
      * @param {object} [options] - Switch options.
      * @param {(checked: boolean) => void} [options.onChange] - Called with the new value on click.
-     * @returns {{set: (on: boolean) => void, get: () => boolean}} The switch API.
+     * @returns {{set: (isOn: boolean) => void, get: () => boolean}} The switch API.
      *
      * @remarks
      * Explicit context: owns the button's visual state across clicks; never reads app globals.
      */
     function newToggleSwitch(button, options = {}) {
-        const onChange = options.onChange || (() => {});
+        let onChange = options.onChange;
 
-        // Reflect a boolean onto the button's class + ARIA state (the visual contract).
-        const set = (on) => {
-            button.classList.toggle('on', !!on);
-            button.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (!onChange) {
+            onChange = () => {};
+        }
+
+        // Reflect a boolean onto the button's class + ARIA state, which is the visual
+        // contract shared with the app and CSS.
+        const setSwitchState = (isOn) => {
+            const ariaChecked = String(!!isOn);
+
+            button.classList.toggle('on', !!isOn);
+            button.setAttribute('aria-checked', ariaChecked);
         };
 
-        const get = () => button.classList.contains('on');
+        const getSwitchState = () => button.classList.contains('on');
 
-        // Click flips the visual right away and notifies the owner with the new value.
-        button.addEventListener('click', () => {
-            const next = !get();
+        // Click is the only component-owned mutation path: it flips the visual first so
+        // keyboard/mouse users see immediate feedback, then reports the new value outward.
+        const onButtonClick = () => {
+            const isNextOn = !getSwitchState();
 
-            set(next);
-            onChange(next);
-        });
+            setSwitchState(isNextOn);
+            onChange(isNextOn);
+        };
 
-        return { set, get };
+        button.addEventListener('click', onButtonClick);
+
+        return { set: setSwitchState, get: getSwitchState };
     }
 
     // Expose the single public entry point on the window.

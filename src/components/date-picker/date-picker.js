@@ -12,13 +12,40 @@
  * - On OK or typing, input.value is updated and an `input` event is dispatched
  *   so existing listeners react immediately (no need to blur).
  *
- * Pure DOM — no Node/Electron APIs. Styles live in date-picker.css.
+ * Pure DOM - no Node/Electron APIs. Styles live in date-picker.css.
  *
  * Each helper receives the picker's shared state through an explicit `context`
  * object (built once in newDateTimePicker) rather than reaching into closure
  * state, so the orchestration stays in the main component function.
  */
 (function () {
+    // Delay before held stepper buttons start repeating, matching common input spinner behavior.
+    const AUTO_REPEAT_INITIAL_DELAY_MILLISECONDS = 400;
+
+    // Smallest repeat delay allowed so held steppers accelerate without becoming uncontrollable.
+    const AUTO_REPEAT_MINIMUM_DELAY_MILLISECONDS = 45;
+
+    // Multiplier applied after each held-stepper tick to gradually accelerate field changes.
+    const AUTO_REPEAT_ACCELERATION_RATIO = 0.8;
+
+    // Past-enabled filters can look back far enough for historical test runs without huge year menus.
+    const PAST_ALLOWED_YEAR_LOOKBACK_COUNT = 30;
+
+    // Future scheduling stays within a practical planning horizon.
+    const FUTURE_YEAR_LOOKAHEAD_COUNT = 50;
+
+    // Viewport margin that keeps the popover from touching browser edges.
+    const POPOVER_VIEWPORT_MARGIN_PIXELS = 8;
+
+    // Minimum popover width that keeps all compact numeric fields inside the border.
+    const POPOVER_MINIMUM_WIDTH_PIXELS = 250;
+
+    // Gap between the input wrapper and popover when placing it above or below.
+    const POPOVER_ANCHOR_GAP_PIXELS = 6;
+
+    // Future-only pickers re-check validity as "now" moves forward.
+    const LIVE_VALIDATION_INTERVAL_MILLISECONDS = 1000;
+
     // Calendar glyph shown on the field's trigger button.
     const SVG_CALENDAR =
         '<svg viewBox="0 0 640 640" width="16" height="16" fill="currentColor" aria-hidden="true">' +
@@ -61,7 +88,11 @@
      */
     function newDateTimePicker(input, options = {}) {
         // Resolve the change callback (default to a no-op).
-        const onChange = options.onChange || (() => {});
+        let onChange = options.onChange;
+
+        if (!onChange) {
+            onChange = () => {};
+        }
 
         // Past-allowing mode (e.g. a date filter) vs future-only (e.g. scheduling).
         const allowPast = !!options.allowPast;
@@ -118,28 +149,39 @@
         };
 
         // Toggle the popover from the trigger button.
-        trigger.addEventListener('click', () => switchPopover(context));
+        const onTriggerClick = () => switchPopover(context);
+
+        trigger.addEventListener('click', onTriggerClick);
 
         // Each field re-clamps + re-validates on input and wires its steppers.
         Object.values(context.fields).forEach((field) => {
-            field.addEventListener('input', () => {
+            const onFieldInput = () => {
                 setDayLimit(context.fields);
                 testTimeValidity(context);
-            });
+            };
 
             const box = field.closest('.dtp-box');
+            const onIncreaseClick = () => stepField(context, field, 1);
+            const onDecreaseClick = () => stepField(context, field, -1);
 
-            enableAutoRepeat(box.querySelector('.dtp-up'), () => stepField(context, field, 1));
-            enableAutoRepeat(box.querySelector('.dtp-down'), () => stepField(context, field, -1));
+            field.addEventListener('input', onFieldInput);
+            enableAutoRepeat(box.querySelector('.dtp-up'), onIncreaseClick);
+            enableAutoRepeat(box.querySelector('.dtp-down'), onDecreaseClick);
         });
 
         // Action buttons: Now seeds the next minute, Clear empties, OK commits.
-        popover.querySelector('.dtp-now').addEventListener('click', () => setFields(context, getNextMinute()));
-        popover.querySelector('.dtp-clear').addEventListener('click', () => {
+        const onNowClick = () => setFields(context, getNextMinute());
+
+        const onClearClick = () => {
             setInputValue(context, '');
             closePopover(context);
-        });
-        context.okButton.addEventListener('click', () => saveSelection(context));
+        };
+
+        const onOkClick = () => saveSelection(context);
+
+        popover.querySelector('.dtp-now').addEventListener('click', onNowClick);
+        popover.querySelector('.dtp-clear').addEventListener('click', onClearClick);
+        context.okButton.addEventListener('click', onOkClick);
 
         // Public API for callers that want to drive the picker programmatically.
         return {
@@ -201,7 +243,11 @@
      */
     function convertToDate(value) {
         // Match the strict "YYYY-MM-DD HH:MM" shape (space or "T" between parts).
-        const normalizedValue = (value || '').trim();
+        let normalizedValue = '';
+
+        if (value) {
+            normalizedValue = value.trim();
+        }
         const pattern = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/;
         const matches = pattern.exec(normalizedValue);
 
@@ -214,9 +260,17 @@
         const date = new Date(year, month - 1, day, hour, minute, 0, 0);
 
         // Reject values that rolled over (the built date differs from the input).
-        return (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day)
-            ? date
-            : null;
+        const isSameYear = date.getFullYear() === year;
+        const isSameMonth = date.getMonth() === month - 1;
+        const isSameDay = date.getDate() === day;
+
+        const isSameDate = isSameYear && isSameMonth && isSameDay;
+
+        if (!isSameDate) {
+            return null;
+        }
+
+        return date;
     }
 
     /**
@@ -224,7 +278,7 @@
      *
      * Behavior:
      * - Fires the action once on press, then repeats after 400ms.
-     * - Accelerates each repeat (×0.8) down to a 45ms floor.
+     * - Accelerates each repeat (x0.8) down to a 45ms floor.
      * - Stops on mouseup (anywhere) or when the pointer leaves the button.
      *
      * @param {HTMLButtonElement} button - The stepper button.
@@ -239,7 +293,7 @@
         let startTimerId = null;
         let tickTimerId = null;
 
-        // Cancel both timers and detach the document-level mouseup listener.
+        // Stop owns both timers and the document mouseup listener created by the active press.
         const stop = () => {
             clearTimeout(startTimerId);
             clearTimeout(tickTimerId);
@@ -248,26 +302,31 @@
             document.removeEventListener('mouseup', stop);
         };
 
-        // Press: step once immediately, then start the delayed accelerating loop.
-        button.addEventListener('mousedown', (event) => {
+        // Press starts the auto-repeat flow: step once immediately, then start the
+        // delayed accelerating loop while the pointer remains held.
+        const onMouseDown = (event) => {
             event.preventDefault();
             action();
 
-            let repeatDelay = 400;
+            let repeatDelay = AUTO_REPEAT_INITIAL_DELAY_MILLISECONDS;
 
             // Each tick repeats the action and shortens the next delay.
             const tick = () => {
                 action();
-                repeatDelay = Math.max(45, repeatDelay * 0.8);
+                repeatDelay = Math.max(
+                    AUTO_REPEAT_MINIMUM_DELAY_MILLISECONDS,
+                    repeatDelay * AUTO_REPEAT_ACCELERATION_RATIO
+                );
                 tickTimerId = setTimeout(tick, repeatDelay);
             };
 
-            startTimerId = setTimeout(tick, 400);
+            startTimerId = setTimeout(tick, AUTO_REPEAT_INITIAL_DELAY_MILLISECONDS);
 
             document.addEventListener('mouseup', stop);
-        });
+        };
 
         // Leaving the button also ends an in-progress auto-repeat.
+        button.addEventListener('mousedown', onMouseDown);
         button.addEventListener('mouseleave', stop);
     }
 
@@ -310,7 +369,7 @@
      * - Uses day 0 of the next month, which JS resolves to the last day of `month`.
      *
      * @param {number} year - The four-digit year.
-     * @param {number} month - The month, 1–12.
+     * @param {number} month - The month, 1-12.
      * @returns {number} The number of days in that month.
      *
      * @remarks
@@ -371,9 +430,19 @@
         let seedDate;
 
         if (context.allowPast) {
-            seedDate = parsed || new Date();
+            if (parsed) {
+                seedDate = parsed;
+            } else {
+                seedDate = new Date();
+            }
         } else {
-            seedDate = (parsed && parsed.getTime() > Date.now()) ? parsed : getNextMinute();
+            const isParsedFuture = !!parsed && parsed.getTime() > Date.now();
+
+            if (isParsedFuture) {
+                seedDate = parsed;
+            } else {
+                seedDate = getNextMinute();
+            }
         }
 
         setFields(context, seedDate);
@@ -385,22 +454,28 @@
         // Future-only pickers re-validate on a timer so the "past" state appears
         // as time passes; past-allowing pickers have no such moving boundary.
         if (!context.allowPast) {
-            context.liveTimerId = setInterval(() => testTimeValidity(context), 1000);
+            context.liveTimerId = setInterval(() => testTimeValidity(context), LIVE_VALIDATION_INTERVAL_MILLISECONDS);
         }
 
         // Build the listeners (closing over context) and keep refs for removal.
         context.listeners = {
             onOutside: (event) => {
                 // Close when the click lands outside both popover and wrapper.
-                if (!context.popover.contains(event.target) && !context.wrapper.contains(event.target)) {
+                const isInsidePopover = context.popover.contains(event.target);
+                const isInsideWrapper = context.wrapper.contains(event.target);
+
+                if (!isInsidePopover && !isInsideWrapper) {
                     closePopover(context);
                 }
             },
             onKey: (event) => {
                 // Escape closes; Enter commits when a valid future time is set.
-                if (event.key === 'Escape') {
+                const isEscapeKey = event.key === 'Escape';
+                const isEnterCommit = event.key === 'Enter' && !context.okButton.disabled;
+
+                if (isEscapeKey) {
                     closePopover(context);
-                } else if (event.key === 'Enter' && !context.okButton.disabled) {
+                } else if (isEnterCommit) {
                     saveSelection(context);
                 }
             },
@@ -445,12 +520,18 @@
         }
 
         // Reject out-of-range month/hour/minute values.
-        if (month < 1 || month > 12 || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+        const isMonthInRange = month >= 1 && month <= 12;
+        const isHourInRange = hour >= 0 && hour <= 23;
+        const isMinuteInRange = minute >= 0 && minute <= 59;
+
+        if (!isMonthInRange || !isHourInRange || !isMinuteInRange) {
             return null;
         }
 
         // Reject a day that does not exist in the selected month/year.
-        if (day < 1 || day > getDaysInMonth(year, month)) {
+        const isDayInRange = day >= 1 && day <= getDaysInMonth(year, month);
+
+        if (!isDayInRange) {
             return null;
         }
 
@@ -501,7 +582,11 @@
         const month = parseInt(fields.month.value, 10);
 
         // Ensure month is in range and both parts are valid numbers before proceeding.
-        if (Number.isNaN(year) || Number.isNaN(month) || month < 1 || month > 12) {
+        const isYearMissing = Number.isNaN(year);
+        const isMonthMissing = Number.isNaN(month);
+        const isMonthInRange = month >= 1 && month <= 12;
+
+        if (isYearMissing || isMonthMissing || !isMonthInRange) {
             return;
         }
 
@@ -572,7 +657,7 @@
      *   trailing fields spill outside the box). A min width keeps it from looking
      *   cramped on wide panels.
      * - Anchors under the input, but clamps horizontally so the whole box stays
-     *   on-screen — shifting left when it would run past the right edge.
+     *   on-screen - shifting left when it would run past the right edge.
      * - Drops below by default; flips above when there isn't room below.
      *
      * @param {object} context - The picker context.
@@ -581,25 +666,38 @@
      * Uses explicit context because it reads and writes DOM layout for the popover and wrapper.
      */
     function setPopoverPosition(context) {
-        const rect = context.wrapper.getBoundingClientRect();
-        const margin = 8;
+        const wrapperRectangle = context.wrapper.getBoundingClientRect();
 
         // Let the box grow to fit all fields; keep it at least as wide as the input.
         context.popover.style.width = 'max-content';
-        context.popover.style.minWidth = `${Math.max(rect.width, 250)}px`;
+        context.popover.style.minWidth = `${Math.max(wrapperRectangle.width, POPOVER_MINIMUM_WIDTH_PIXELS)}px`;
 
         // Anchor to the input's left, then clamp so the whole box stays in view:
         // shift left if it would overflow the right edge, never past the left.
         const popoverWidth = context.popover.offsetWidth;
-        const maxLeft = window.innerWidth - popoverWidth - margin;
-        context.popover.style.left = `${Math.max(margin, Math.min(rect.left, maxLeft))}px`;
+        const maximumLeft = window.innerWidth - popoverWidth - POPOVER_VIEWPORT_MARGIN_PIXELS;
+        const left = Math.max(POPOVER_VIEWPORT_MARGIN_PIXELS, Math.min(wrapperRectangle.left, maximumLeft));
+
+        context.popover.style.left = `${left}px`;
 
         // Place below unless it would overflow and there's more room above.
-        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceBelow = window.innerHeight - wrapperRectangle.bottom;
         const popoverHeight = context.popover.offsetHeight;
-        context.popover.style.top = spaceBelow < popoverHeight + 6 && rect.top > spaceBelow
-            ? `${Math.max(margin, rect.top - popoverHeight - 6)}px`
-            : `${rect.bottom + 6}px`;
+        const isBelowOverflowing = spaceBelow < popoverHeight + POPOVER_ANCHOR_GAP_PIXELS;
+        const isMoreRoomAbove = wrapperRectangle.top > spaceBelow;
+        const isAbovePlacementPreferred = isBelowOverflowing && isMoreRoomAbove;
+
+        if (isAbovePlacementPreferred) {
+            const top = Math.max(
+                POPOVER_VIEWPORT_MARGIN_PIXELS,
+                wrapperRectangle.top - popoverHeight - POPOVER_ANCHOR_GAP_PIXELS
+            );
+
+            context.popover.style.top = `${top}px`;
+            return;
+        }
+
+        context.popover.style.top = `${wrapperRectangle.bottom + POPOVER_ANCHOR_GAP_PIXELS}px`;
     }
 
     /**
@@ -620,18 +718,29 @@
      */
     function stepField(context, field, delta) {
         // Resolve the lower bound (unbounded when the attribute is empty).
-        const min = field.min !== '' ? Number(field.min) : -Infinity;
+        let minimum = -Infinity;
+
+        if (field.min !== '') {
+            minimum = Number(field.min);
+        }
 
         // Resolve the upper bound; the day's max depends on the month/year.
-        let max = field.max !== '' ? Number(field.max) : Infinity;
+        let maximum = Infinity;
+
+        if (field.max !== '') {
+            maximum = Number(field.max);
+        }
 
         if (field === context.fields.day) {
             const year = parseInt(context.fields.year.value, 10);
             const month = parseInt(context.fields.month.value, 10);
 
             // Ensure month is in range and both parts are valid numbers before proceeding.
-            if (!Number.isNaN(year) && month >= 1 && month <= 12) {
-                max = getDaysInMonth(year, month);
+            const isYearValid = !Number.isNaN(year);
+            const isMonthInRange = month >= 1 && month <= 12;
+
+            if (isYearValid && isMonthInRange) {
+                maximum = getDaysInMonth(year, month);
             }
         }
 
@@ -640,11 +749,15 @@
 
         // If the current value is not a valid number, start from the minimum (or 0 if unbounded).
         if (Number.isNaN(value)) {
-            value = Number.isFinite(min) ? min : 0;
+            value = 0;
+
+            if (Number.isFinite(minimum)) {
+                value = minimum;
+            }
         }
 
         // Step the value and clamp it to the field's bounds, preventing any carry between fields.
-        value = Math.max(min, Math.min(max, value + delta));
+        value = Math.max(minimum, Math.min(maximum, value + delta));
         field.value = value;
 
         // Keep the day valid for the month and refresh validity.
@@ -700,14 +813,17 @@
         }
 
         const now = Date.now();
-        const isFuture = !!date && date.getTime() > now;
+        const isComplete = !!date;
+        const isFuture = isComplete && date.getTime() > now;
 
         // Enable OK and clear the invalid styling only for a future selection.
         context.okButton.disabled = !isFuture;
         context.popover.classList.toggle('invalid', !isFuture);
 
         // Show the "past" note only for a complete date that lands in the past.
-        context.messageElement.hidden = !(date && date.getTime() <= now);
+        const isCompletePast = isComplete && date.getTime() <= now;
+
+        context.messageElement.hidden = !isCompletePast;
 
         // Return the validity result so callers can react (e.g. saveSelection).
         return isFuture;
@@ -717,12 +833,11 @@
      * Builds the full popover markup: the five fields, separators, and actions.
      *
      * Behavior:
-     * - Bounds the Year field to [minYear, currentYear + 50], reaching into the
-     *   past only when the picker allows past values.
+     * - Bounds the Year field to the configured past/future year window.
      * - Lays out year-month-day, then hour:minute, then Now/Clear/OK + the message.
      *
-     * @param {number} currentYear - The current year; the Year upper bound is this + 50.
-     * @param {boolean} allowPast - When true, the Year field can reach 30 years back.
+     * @param {number} currentYear - The current year used to derive the Year bounds.
+     * @param {boolean} allowPast - When true, the Year field can reach the configured lookback.
      * @returns {string} The popover's inner HTML.
      *
      * @remarks
@@ -730,16 +845,16 @@
      * touching component state.
      */
     function writePopover(currentYear, allowPast) {
-        // Builds the markup for one labeled numeric field (input + ▲/▼ stepper + label).
+        // Builds the markup for one labeled numeric field (input + up/down stepper + label).
         // Local to writePopover because the popover is its only caller.
         const writeField = (options) => {
-            const { className, label, min, max } = options;
+            const { className, label, minimum, maximum } = options;
 
             // Box holds the number input with the stepper overlaid; label sits below.
             return `
             <div class="dtp-field">
                 <div class="dtp-box">
-                    <input class="${className}" type="number" inputmode="numeric" aria-label="${label}" min="${min}" max="${max}">
+                    <input class="${className}" type="number" inputmode="numeric" aria-label="${label}" min="${minimum}" max="${maximum}">
                     <span class="dtp-spin">
                         <button type="button" class="dtp-up" tabindex="-1" aria-label="Increase ${label}">${SVG_CARET_UP}</button>
                         <button type="button" class="dtp-down" tabindex="-1" aria-label="Decrease ${label}">${SVG_CARET_DOWN}</button>
@@ -751,20 +866,25 @@
 
         // Past-allowing pickers (e.g. a date filter) can reach back; future-only
         // pickers (e.g. scheduling) start at the current year.
-        const minYear = allowPast ? currentYear - 30 : currentYear;
+        let minimumYear = currentYear;
+
+        if (allowPast) {
+            minimumYear = currentYear - PAST_ALLOWED_YEAR_LOOKBACK_COUNT;
+        }
+        const maximumYear = currentYear + FUTURE_YEAR_LOOKAHEAD_COUNT;
 
         // Assemble the date/time field row followed by the action row + message.
         return `
             <div class="dtp-fields">
-                ${writeField({ className: 'dtp-y', label: 'Year', min: minYear, max: currentYear + 50 })}
+                ${writeField({ className: 'dtp-y', label: 'Year', minimum: minimumYear, maximum: maximumYear })}
                 <span class="dtp-sep">-</span>
-                ${writeField({ className: 'dtp-mo', label: 'Month', min: 1, max: 12 })}
+                ${writeField({ className: 'dtp-mo', label: 'Month', minimum: 1, maximum: 12 })}
                 <span class="dtp-sep">-</span>
-                ${writeField({ className: 'dtp-d', label: 'Day', min: 1, max: 31 })}
+                ${writeField({ className: 'dtp-d', label: 'Day', minimum: 1, maximum: 31 })}
                 <span class="dtp-gap"></span>
-                ${writeField({ className: 'dtp-h', label: 'Hour', min: 0, max: 23 })}
+                ${writeField({ className: 'dtp-h', label: 'Hour', minimum: 0, maximum: 23 })}
                 <span class="dtp-sep">:</span>
-                ${writeField({ className: 'dtp-mi', label: 'Min', min: 0, max: 59 })}
+                ${writeField({ className: 'dtp-mi', label: 'Min', minimum: 0, maximum: 59 })}
             </div>
             <div class="dtp-actions">
                 <button type="button" class="dtp-btn dtp-now">Now</button>

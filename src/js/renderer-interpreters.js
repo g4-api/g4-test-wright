@@ -148,6 +148,7 @@ function showInterpreter() {
  * @returns {Promise<void>}
  */
 async function updateInterpreters(preferPath) {
+    // Clear the list when no folder is selected.
     if (!state.folderPath) {
         state.interpreters = [];
         state.interpreter = null;
@@ -156,10 +157,14 @@ async function updateInterpreters(preferPath) {
         return;
     }
 
+    // Set the busy state while we query the main process. The list will arrive pre-sorted env-first.
     state.interpreterScanning = true;
+    
+    // Show the busy state while we query the main process. The list will arrive pre-sorted env-first.
     showInterpreter();
     showButtons();
 
+    // Query the main process, then pick the default (honoring `preferPath`).
     let list = [];
 
     try {
@@ -169,9 +174,12 @@ async function updateInterpreters(preferPath) {
         writeLog(`Interpreter scan failed: ${error.message}`, 'fail');
     }
 
+    // Update the list, selection, and busy state.
     state.interpreters = list;
     state.interpreter = getPreferredInterpreter(list, preferPath);
     state.interpreterScanning = false;
+    
+    // Refresh the picker and buttons to show the new list + selection + status.
     showInterpreter();
     showButtons();
 }

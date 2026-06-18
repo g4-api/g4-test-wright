@@ -10,13 +10,16 @@
  *
  * Generates its head (title + Copy/Clear) and body inside the host element, preserving any
  * existing children (e.g. a resize handle). Open/close visibility and resizing stay with
- * the host's layout. Pure DOM — no app state. Styles live in console-drawer.css.
+ * the host's layout. Pure DOM - no app state. Styles live in console-drawer.css.
  */
 (function () {
     /**
      * Returns the current local time as a zero-padded HH:MM:SS string.
      *
      * @returns {string} The formatted time.
+     *
+     * @remarks
+     * Compute-only: derives a display timestamp from the current local Date and mutates no state.
      */
     function getTimestamp() {
         const date = new Date();
@@ -50,12 +53,12 @@
         host.appendChild(head);
         host.appendChild(body);
 
-        // Jump to the newest line.
+        // Jump to the newest line after append operations so the log stays tail-focused.
         const scrollToEnd = () => {
             body.scrollTop = body.scrollHeight;
         };
 
-        // Appends a timestamped line with an optional kind class (info/pass/fail/warn/skip/muted).
+        // Append owns the generated line element and keeps scrolling behavior centralized.
         const log = (text, kind = '') => {
             const line = document.createElement('div');
             line.className = `con-line ${kind}`.trim();
@@ -70,12 +73,14 @@
             scrollToEnd();
         };
 
-        const clear = () => {
+        // Clear removes all generated log lines without touching the drawer shell.
+        const clearOutput = () => {
             body.innerHTML = '';
         };
 
-        // Copies the output text to the clipboard and logs the outcome.
-        const copy = async () => {
+        // Clipboard writes may fail outside secure contexts, so the user-visible result is
+        // reported back into the same drawer instead of throwing into app code.
+        const copyOutput = async () => {
             try {
                 await navigator.clipboard.writeText(body.innerText);
                 log('Console output copied to clipboard.', 'muted');
@@ -84,10 +89,12 @@
             }
         };
 
-        head.querySelector('.console-copy').addEventListener('click', copy);
-        head.querySelector('.console-clear').addEventListener('click', clear);
+        // Tool button clicks are owned by this component because it generated both buttons
+        // and the body they mutate.
+        head.querySelector('.console-copy').addEventListener('click', copyOutput);
+        head.querySelector('.console-clear').addEventListener('click', clearOutput);
 
-        return { log, clear, copy, scrollToEnd };
+        return { log, clear: clearOutput, copy: copyOutput, scrollToEnd };
     }
 
     // Expose the single public entry point on the window.
