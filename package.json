@@ -8,22 +8,62 @@
 	"license": "Apache-2.0",
 	"scripts": {
 		"start": "electron .",
+		"dist": "electron-builder",
+		"dist:dir": "electron-builder --dir",
 		"package:win": "powershell -ExecutionPolicy Bypass -File scripts/new-package-win-x64.ps1",
 		"package:linux": "./scripts/new-package-linux-x64.sh"
 	},
 	"devDependencies": {
-		"electron": "^39.2.7"
+		"electron": "^39.2.7",
+		"electron-builder": "^25.1.8"
 	},
 	"dependencies": {
 		"allure-commandline": "^2.42.1"
 	},
 	"build": {
+		"appId": "com.g4.test-wright",
+		"productName": "G4 Test Wright",
 		"asar": true,
+		"directories": {
+			"output": "dist",
+			"buildResources": "build"
+		},
+		"files": [
+			"src/**/*",
+			"package.json",
+			"!**/node_modules/allure-commandline/**"
+		],
 		"extraResources": [
 			{
 				"from": "node_modules/allure-commandline",
 				"to": "allure-commandline"
 			}
-		]
+		],
+		"win": {
+			"target": [
+				{
+					"target": "zip",
+					"arch": ["x64", "arm64"]
+				}
+			]
+		},
+		"mac": {
+			"category": "public.app-category.developer-tools",
+			"target": [
+				{
+					"target": "zip",
+					"arch": ["x64", "arm64"]
+				}
+			]
+		},
+		"linux": {
+			"category": "Development",
+			"target": [
+				{
+					"target": "tar.gz",
+					"arch": ["x64", "arm64"]
+				}
+			]
+		}
 	}
 }
