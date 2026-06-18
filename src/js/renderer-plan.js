@@ -21,7 +21,7 @@ function addDroppedTests(event) {
     clearPlanDropMarkers();
 
     if (payload.kind === 'planFile') {
-        loadPlanFromRepo(payload.path);
+        readPlanFromRepo(payload.path);
     } else if (payload.kind === 'report') {
         loadReportIntoPlan(payload.path);
     } else if (payload.kind === 'schedulePlan') {
@@ -141,9 +141,11 @@ function movePlanItem(uid, atIndex) {
     }
 
     const [item] = state.plan.splice(from, 1);
+    
     // Adjust target when removing an earlier element shifts indices left.
     const target = from < atIndex ? atIndex - 1 : atIndex;
     state.plan.splice(limitNumber(target, 0, state.plan.length), 0, item);
+    
     showApp();
 }
 
@@ -159,6 +161,7 @@ function movePlanItem(uid, atIndex) {
  */
 function newPlanItem(testId) {
     const test = findTest(testId) || {};
+    
     return {
         uid: runtime.nextUid++,
         testId,
@@ -234,13 +237,16 @@ function showPlan() {
     const list = elements['plan-list'];
     list.innerHTML = '';
 
+    // Empty plan: show a drop zone with instructions.
     if (state.plan.length === 0) {
         const zone = document.createElement('div');
         zone.className = 'plan-empty';
         zone.innerHTML =
             '<div>Drag tests here to build a run plan.</div>' +
             '<div style="font-size:11.5px;">They run top-to-bottom, in this order.</div>';
+        
         list.appendChild(zone);
+
         return;
     }
 

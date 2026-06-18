@@ -210,7 +210,7 @@ async function initializeApp() {
         if (action === 'savePlan') {
             savePlan();
         } else if (action === 'loadPlan') {
-            loadPlan();
+            readPlan();
         }
     });
 
@@ -230,7 +230,7 @@ function registerEvents() {
     elements['btn-discover'].addEventListener('click', startDiscovery);
     elements['btn-run'].addEventListener('click', startCheckedPlan);
     elements['btn-stop'].addEventListener('click', stopRuns);
-    elements['btn-import-plan'].addEventListener('click', loadPlan);
+    elements['btn-import-plan'].addEventListener('click', readPlan);
     elements['btn-export-plan'].addEventListener('click', savePlan);
     elements['btn-save-plan-repo'].addEventListener('click', savePlanToRepo);
     elements['btn-schedule'].addEventListener('click', addScheduledRun);
