@@ -9,9 +9,7 @@
 	"scripts": {
 		"start": "electron .",
 		"dist": "electron-builder",
-		"dist:dir": "electron-builder --dir",
-		"package:win": "powershell -ExecutionPolicy Bypass -File scripts/new-package-win-x64.ps1",
-		"package:linux": "./scripts/new-package-linux-x64.sh"
+		"dist:dir": "electron-builder --dir"
 	},
 	"devDependencies": {
 		"electron": "^39.2.7",
@@ -22,7 +20,9 @@
 	},
 	"build": {
 		"appId": "com.g4.test-wright",
-		"productName": "G4 Test Wright",
+		"productName": "g4-test-wright",
+		"executableName": "g4-test-wright",
+		"artifactName": "g4-test-wright-${version}-${os}-${arch}.${ext}",
 		"asar": true,
 		"directories": {
 			"output": "dist",
