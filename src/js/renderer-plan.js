@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer plan: list rows, drag-and-drop, status, counts, and run buttons.
@@ -59,8 +59,8 @@ async function clearPlan() {
     const confirmed = await confirmDialog({
         title: 'Clear plan',
         message: `Are you sure? This will permanently remove all ${state.plan.length} item(s) ` +
-            'from the plan. This action cannot be undone — consider saving the plan first ' +
-            '(File ▸ Save Plan).',
+            'from the plan. This action cannot be undone - consider saving the plan first ' +
+            '(File > Save Plan).',
         confirmLabel: 'Clear plan',
         cancelLabel: 'Cancel'
     });
@@ -261,7 +261,7 @@ function showPlanDropMarker(event) {
     event.preventDefault();
     elements['plan-list'].classList.add('drag-over');
 
-    // A dropped plan file / scheduled run / report loads a whole plan — no row markers.
+    // A dropped plan file / scheduled run / report loads a whole plan - no row markers.
     if (runtime.dragPayload.kind === 'planFile' || runtime.dragPayload.kind === 'schedulePlan'
         || runtime.dragPayload.kind === 'report') {
         event.dataTransfer.dropEffect = 'copy';
@@ -323,7 +323,7 @@ function showPlanRow(item, index) {
         `<span class="badge badge-${item.status}"${badgeTitle}>${badgeInner}</span>` +
         '<button type="button" class="plan-remove" title="Remove">&times;</button>';
 
-    // Combined tooltip: full name + full path (set via property — no escaping).
+    // Combined tooltip: full name + full path (set via property - no escaping).
     row.title = `${fullName}\n${fullPath}`;
 
     const check = row.querySelector('.plan-check');

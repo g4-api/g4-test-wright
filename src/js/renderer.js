@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer orchestrator + machine state: shared state, status, showApp, run manager, events, boot.
@@ -462,7 +462,7 @@ function stopRuns() {
         return;
     }
 
-    writeLog('Stopping run(s)…', 'warn');
+    writeLog('Stopping run(s)...', 'warn');
     runtime.activeRunIds.forEach((runId) => testClient.stopRun(runId));
 }
 

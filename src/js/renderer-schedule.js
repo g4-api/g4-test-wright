@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer scheduling: timed runs (up to 5), queueing toggles, restore.
@@ -17,9 +17,11 @@ const MAX_SCHEDULES = 5;
 function addScheduledRun() {
     const value = elements['input-schedule'].value;
     const plan = copyCheckedPlan();
+    const isDateFuture = testFutureDateTime(value);
+    const isPlanEmpty = plan.length === 0;
+    const isScheduleFull = state.scheduledRuns.length >= MAX_SCHEDULES;
 
-    if (!testFutureDateTime(value) || plan.length === 0 ||
-        state.scheduledRuns.length >= MAX_SCHEDULES) {
+    if (!isDateFuture || isPlanEmpty || isScheduleFull) {
         return;
     }
 
@@ -102,7 +104,7 @@ async function loadSchedulePlan(plan, label, testParallel) {
         const confirmed = await confirmDialog({
             title: 'Replace plan',
             message: 'Loading this scheduled run will replace your current plan. ' +
-                'Consider saving it first (File ▸ Save Plan). Replace now?',
+                'Consider saving it first (File > Save Plan). Replace now?',
             confirmLabel: 'Replace',
             cancelLabel: 'Cancel'
         });
@@ -216,7 +218,7 @@ function showScheduleItem(schedule) {
     item.draggable = true;
     item.title = 'Drag onto the plan to load this run';
 
-    const meta = `${formatDateTime(schedule.runAt)} · ${schedule.plan.length} items`;
+    const meta = `${formatDateTime(schedule.runAt)} - ${schedule.plan.length} items`;
     item.innerHTML =
         '<div class="schedule-main">' +
         '<input class="schedule-label" type="text" placeholder="Label (optional)" />' +

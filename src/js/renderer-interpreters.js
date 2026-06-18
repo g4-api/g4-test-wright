@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer interpreter integration: discovery + selection policy + state. The dropdown
@@ -39,20 +39,27 @@ async function addCustomInterpreter() {
  * Returns a short, human status for an interpreter (used in console log messages).
  *
  * @param {object} interpreter - The interpreter entry.
- * @returns {string} e.g. "Python 3.12 · pytest 9.0.3", "no pytest", or "not runnable".
+ * @returns {string} e.g. "Python 3.12 - pytest 9.0.3", "no pytest", or "not runnable".
  */
 function getInterpreterStatusText(interpreter) {
     if (!interpreter) {
         return '';
     }
 
-    if (interpreter.broken || !interpreter.version) {
+    const isBroken = interpreter.broken;
+    const isVersionMissing = !interpreter.version;
+
+    if (isBroken || isVersionMissing) {
         return 'not runnable';
     }
 
-    const pytestText = interpreter.pytest ? `pytest ${interpreter.pytest}` : 'no pytest';
+    let pytestText = 'no pytest';
 
-    return `Python ${interpreter.version} · ${pytestText}`;
+    if (interpreter.pytest) {
+        pytestText = `pytest ${interpreter.pytest}`;
+    }
+
+    return `Python ${interpreter.version} - ${pytestText}`;
 }
 
 /**
@@ -127,12 +134,20 @@ function showInterpreter() {
         return;
     }
 
+    let placeholder = 'Select a folder first';
+
+    if (state.folderPath) {
+        placeholder = 'No interpreter found - Browse...';
+    }
+
+    const isEnabled = !!state.folderPath && !state.interpreterScanning;
+
     interpreterPicker.refresh({
         items: state.interpreters,
         selected: state.interpreter,
         busy: state.interpreterScanning,
-        enabled: !!state.folderPath && !state.interpreterScanning,
-        placeholder: state.folderPath ? 'No interpreter found — Browse…' : 'Select a folder first'
+        enabled: isEnabled,
+        placeholder
     });
 }
 
@@ -169,7 +184,10 @@ async function updateInterpreters(preferPath) {
 
     try {
         const result = await testClient.findInterpreters({ folder: state.folderPath });
-        list = (result?.interpreters) || [];
+
+        if (Array.isArray(result?.interpreters)) {
+            list = result.interpreters;
+        }
     } catch (error) {
         writeLog(`Interpreter scan failed: ${error.message}`, 'fail');
     }

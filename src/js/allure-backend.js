@@ -1,4 +1,4 @@
-const path = require('node:path');
+﻿const path = require('node:path');
 const fsSync = require('node:fs');
 const os = require('node:os');
 const http = require('node:http');
@@ -64,7 +64,7 @@ function openAllureInApp(resultsFolder) {
             stopInApp();
         };
 
-        // Static server is up — take ownership of its handles at module level and open the report window.
+        // Static server is up - take ownership of its handles at module level and open the report window.
         const onReportServerStarted = ({ server, port }) => {
             reportServer = server;
             reportDir = outputDir;
@@ -89,7 +89,7 @@ function openAllureInApp(resultsFolder) {
             finish({ ok: true, url });
         };
 
-        // Any failure once the temp dir exists — a generate launch/runtime error, or a server that
+        // Any failure once the temp dir exists - a generate launch/runtime error, or a server that
         // never came up after a good generate. In every case the report has no owner, so drop the
         // temp dir and surface the error.
         const onReportFailure = (error) => {
@@ -97,7 +97,7 @@ function openAllureInApp(resultsFolder) {
             finish({ error: error.message });
         };
 
-        // Generation finished — a non-zero code (commonly missing Java) is a clean-up-and-report case.
+        // Generation finished - a non-zero code (commonly missing Java) is a clean-up-and-report case.
         const onGenerateClose = (code) => {
             if (code !== 0) {
                 removeDirectory(outputDir);
@@ -105,7 +105,7 @@ function openAllureInApp(resultsFolder) {
                 return;
             }
 
-            // Report generated — serve it locally, then open the window.
+            // Report generated - serve it locally, then open the window.
             startStaticServer(outputDir)
                 .then(onReportServerStarted)
                 .catch(onReportFailure);
@@ -175,7 +175,7 @@ function serveAllure(resultsFolder) {
         // Holds the spawned child so the handlers can verify ownership before clearing module state.
         let child;
 
-        // Failed to launch — clear the handle (only if still ours) and report.
+        // Failed to launch - clear the handle (only if still ours) and report.
         const onServeError = (error) => {
             if (serverProcess === child) {
                 serverProcess = null;
@@ -261,7 +261,7 @@ function stopAllure() {
             process.kill(pid, 'SIGTERM');
         }
     } catch {
-        // Already gone — nothing to do.
+        // Already gone - nothing to do.
     }
 }
 
@@ -330,7 +330,7 @@ function getResultsError(resultsFolder) {
     // An empty directory means tests ran without Allure collection enabled.
     try {
         if (fsSync.readdirSync(resultsFolder).length === 0) {
-            return `No Allure results in ${resultsFolder} — run tests with Collect enabled first.`;
+            return `No Allure results in ${resultsFolder} - run tests with Collect enabled first.`;
         }
     } catch (error) {
         return `Cannot read Allure results folder: ${error.message}`;
@@ -342,7 +342,7 @@ function getResultsError(resultsFolder) {
 /**
  * Creates a completion callback that resolves an async operation at most once.
  *
- * An Allure launch can race itself — the child may emit both 'error' and 'close', and
+ * An Allure launch can race itself - the child may emit both 'error' and 'close', and
  * serveAllure also adds a success timer. This centralizes the "first result wins" rule so
  * openAllureInApp and serveAllure share one completion behavior instead of copying it.
  *
@@ -373,7 +373,7 @@ function newSingleCompletion(resolve) {
  * @returns {void}
  *
  * @remarks
- * Side-effecting filesystem helper that swallows errors by design — a leftover temp dir is harmless.
+ * Side-effecting filesystem helper that swallows errors by design - a leftover temp dir is harmless.
  */
 function removeDirectory(directory) {
     if (!directory) {
@@ -383,7 +383,7 @@ function removeDirectory(directory) {
     try {
         fsSync.rmSync(directory, { recursive: true, force: true });
     } catch {
-        // Best effort — a leftover temp dir is harmless.
+        // Best effort - a leftover temp dir is harmless.
     }
 }
 
@@ -465,7 +465,7 @@ function startStaticServer(rootDirectory) {
             sendFile(response, filePath);
         };
 
-        // Server is listening on its ephemeral port — hand the server and port back to the caller.
+        // Server is listening on its ephemeral port - hand the server and port back to the caller.
         const onServerListening = () => resolve({ server, port: server.address().port });
 
         const server = http.createServer(onStaticRequest);

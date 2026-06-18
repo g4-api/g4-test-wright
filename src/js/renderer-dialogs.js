@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer themed dialogs: thin wrappers over the shared modal component (modal.js).

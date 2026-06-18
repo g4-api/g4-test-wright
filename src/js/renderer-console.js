@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer console integration: the app-side logging wrapper plus open/unread state over
@@ -14,7 +14,10 @@
 function showConsoleState() {
     elements['console-drawer'].hidden = !state.consoleOpen;
     elements['console-toggle'].classList.toggle('active', state.consoleOpen);
-    elements['console-unread'].hidden = state.consoleOpen || !state.consoleUnread;
+
+    const isUnreadHidden = state.consoleOpen || !state.consoleUnread;
+
+    elements['console-unread'].hidden = isUnreadHidden;
 
     if (elements['edge-console']) {
         elements['edge-console'].classList.toggle('visible', !state.consoleOpen);

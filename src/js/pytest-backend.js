@@ -1,4 +1,4 @@
-const path = require('node:path');
+﻿const path = require('node:path');
 const fsSync = require('node:fs');
 const os = require('node:os');
 const { execFile, spawn } = require('node:child_process');
@@ -490,7 +490,7 @@ async function findCondaEnvironments() {
         addPrefix(process.env.CONDA_PREFIX);
     }
 
-    // Query the conda CLI for all environments (defensively — it may be absent).
+    // Query the conda CLI for all environments (defensively - it may be absent).
     const { error, stdout } = await invokeProcess('conda', ['env', 'list', '--json'], { timeout: 8000 });
 
     if (!error) {

@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer plan files: save/load, JSON model, and the plans repository.
@@ -82,7 +82,7 @@ async function loadPlan() {
         return;
     }
 
-    // Importing replaces the current plan — confirm first when one exists.
+    // Importing replaces the current plan - confirm first when one exists.
     if (state.plan.length > 0) {
         const source = result.filePath.split(/[\\/]/).pop();
         const confirmed = await confirmDialog({
@@ -197,7 +197,7 @@ async function savePlan() {
  */
 async function savePlanToRepo() {
     if (state.plan.length === 0) {
-        writeLog('Nothing to save — the plan is empty.', 'warn');
+        writeLog('Nothing to save - the plan is empty.', 'warn');
         return;
     }
 

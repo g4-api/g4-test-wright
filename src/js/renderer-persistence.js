@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer persistence: session snapshot, restore, and debounced autosave.
@@ -141,7 +141,7 @@ async function restoreSession() {
     showApp();
     writeLog('Previous session restored.', 'muted');
 
-    // Automatically repopulate from the saved folders — no prompt.
+    // Automatically repopulate from the saved folders - no prompt.
     // startDiscovery() clears plan/marks/collapsed, so snapshot and re-apply them.
     const keep = {
         marks: new Set(state.selectedMarks),
@@ -150,9 +150,11 @@ async function restoreSession() {
         filter: state.filterText
     };
 
+    // reselect the saved interpreter first
     if (state.folderPath) {
-        await updateInterpreters(saved.interpreterPath);   // reselect the saved interpreter first
+        await updateInterpreters(saved.interpreterPath);
         await startDiscovery();
+        
         state.selectedMarks = keep.marks;
         state.collapsedNodes = keep.collapsed;
         state.plan = keep.plan;

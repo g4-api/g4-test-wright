@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer accordion integration: owns the section collapse state (state.collapsedSections)
@@ -21,7 +21,7 @@ function openReportsSection() {
         return;
     }
 
-    // Already open → leave the layout exactly as the user has it.
+    // Already open: leave the layout exactly as the user has it.
     if (!state.collapsedSections.has('reports')) {
         return;
     }

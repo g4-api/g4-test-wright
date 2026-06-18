@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer run actions: folder select, discovery, and the streaming pytest invocation.
@@ -42,7 +42,8 @@ function getRowStatus(outcome) {
         return outcome;
     }
 
-    return 'failed'; // 'error' (or anything unexpected) → failed badge
+        // Treat errors and any unexpected outcome as a failed badge.
+        return 'failed';
 }
 
 /**
@@ -50,7 +51,7 @@ function getRowStatus(outcome) {
  *
  * Behavior:
  * - Maps each node id to the plan rows referencing it (duplicates share a verdict);
- *   runs the unique ids. Rows go queued → running (on start) → outcome (on result).
+ *   runs the unique ids. Rows go queued to running on start, then to outcome on result.
  * - Raw pytest output streams into the console; on cancel, unfinished rows reset to not-run.
  * - Refreshes the Reports list when a JUnit report lands under the selected reports folder.
  *
@@ -62,20 +63,44 @@ function getRowStatus(outcome) {
  * @returns {Promise<boolean>} True when any test failed.
  */
 async function invokePlanRun(items, { scheduled = false, label = '', parallel = false } = {}) {
-    const labelText = label ? ': ' + label : '';
-    const tag = scheduled ? ` (scheduled${labelText})` : '';
+    let labelText = '';
+
+    if (label) {
+        labelText = `: ${label}`;
+    }
+
+    let tag = '';
+
+    if (scheduled) {
+        tag = ` (scheduled${labelText})`;
+    }
+
     const runId = runtime.nextUid++;
 
     // Map each node id to the plan rows (uids) that reference it (handles duplicates).
     const uidsByTestId = new Map();
     items.forEach((item) => {
-        const list = uidsByTestId.get(item.testId) || [];
+        let list = uidsByTestId.get(item.testId);
+
+        if (!list) {
+            list = [];
+        }
+
         list.push(item.uid);
         uidsByTestId.set(item.testId, list);
     });
+
     const uniqueIds = [...uidsByTestId.keys()];
-    const applyToRows = (testId, status) =>
-        (uidsByTestId.get(testId) || []).forEach((uid) => setPlanStatus(uid, status));
+
+    const applyToRows = (testId, status) => {
+        let rowUids = uidsByTestId.get(testId);
+
+        if (!rowUids) {
+            rowUids = [];
+        }
+
+        rowUids.forEach((uid) => setPlanStatus(uid, status));
+    };
 
     // Reset to queued and register the run so Stop can cancel it.
     items.forEach((item) => setPlanStatus(item.uid, 'queued'));
@@ -83,7 +108,7 @@ async function invokePlanRun(items, { scheduled = false, label = '', parallel = 
     showApp();
     showButtons();
 
-    writeLog(`Starting pytest run${tag}…`, 'info');
+    writeLog(`Starting pytest run${tag}...`, 'info');
 
     const summary = await testClient.invokeTests(
         {
@@ -172,10 +197,10 @@ async function selectFolder() {
     const interpreter = state.interpreter;
 
     if (interpreter) {
-        writeLog(`Interpreter: ${interpreter.name} (${interpreter.path}) — ${getInterpreterStatusText(interpreter)}`,
+        writeLog(`Interpreter: ${interpreter.name} (${interpreter.path}) - ${getInterpreterStatusText(interpreter)}`,
             interpreter.pytest ? 'info' : 'warn');
     } else {
-        writeLog('No Python interpreter found for this folder — choose one via Browse…', 'warn');
+        writeLog('No Python interpreter found for this folder - choose one via Browse...', 'warn');
     }
 }
 
@@ -211,7 +236,7 @@ async function startDiscovery() {
         writeLog(`$ ${result.command}`, 'muted');
     }
 
-    // The plan is independent of discovery — leave it untouched. Only reset the
+    // The plan is independent of discovery - leave it untouched. Only reset the
     // tree-side filters for the fresh result.
     state.selectedMarks.clear();
     state.collapsedNodes.clear();

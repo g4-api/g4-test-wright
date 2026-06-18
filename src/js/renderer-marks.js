@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer marks + filtering: mark counts, the text/mark test filters, and the data
@@ -7,7 +7,7 @@
  */
 
 /**
- * Comparator that orders marks: selected first, then A–Z, "unmarked" pinned last.
+ * Comparator that orders marks: selected first, then A-Z, "unmarked" pinned last.
  *
  * @param {string} left - The first mark.
  * @param {string} right - The second mark.
@@ -18,7 +18,11 @@ function compareMarks(left, right) {
     const rightSelected = state.selectedMarks.has(right);
 
     if (leftSelected !== rightSelected) {
-        return leftSelected ? -1 : 1;
+        if (leftSelected) {
+            return -1;
+        }
+
+        return 1;
     }
 
     if (left === UNMARKED) {
@@ -44,8 +48,17 @@ function getMarkCounts() {
     const counts = new Map();
 
     state.tests.forEach((test) => {
-        const marks = test.marks?.length ? test.marks : [UNMARKED];
-        marks.forEach((mark) => counts.set(mark, (counts.get(mark) || 0) + 1));
+        let marks = [UNMARKED];
+
+        if (test.marks?.length) {
+            marks = test.marks;
+        }
+
+        marks.forEach((mark) => {
+            const currentCount = counts.get(mark) || 0;
+
+            counts.set(mark, currentCount + 1);
+        });
     });
 
     return counts;
@@ -70,7 +83,12 @@ function getMarkItems() {
  * @returns {Array<object>} The filtered tests.
  */
 function getVisibleTests() {
-    return state.tests.filter((test) => testTextMatch(test) && testMarkMatch(test));
+    return state.tests.filter((test) => {
+        const isTextMatching = testTextMatch(test);
+        const isMarkMatching = testMarkMatch(test);
+
+        return isTextMatching && isMarkMatching;
+    });
 }
 
 /**
@@ -88,7 +106,12 @@ function testMarkMatch(test) {
         return true;
     }
 
-    const marks = test.marks?.length ? test.marks : [UNMARKED];
+    let marks = [UNMARKED];
+
+    if (test.marks?.length) {
+        marks = test.marks;
+    }
+
     return marks.some((mark) => state.selectedMarks.has(mark));
 }
 
@@ -126,5 +149,6 @@ function toggleMark(mark) {
         state.selectedMarks.add(mark);
     }
 
-    showApp(); // updates list, counts, trigger chips, and syncs option states
+    // updates list, counts, trigger chips, and syncs option states
+    showApp();
 }

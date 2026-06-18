@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer JUnit reports: scan, list, viewer, and report-to-plan conversion.
@@ -27,7 +27,7 @@ function closeReportViewer() {
 }
 
 /**
- * Parses JUnit XML into a structured result (via DOMParser — no XML dependency).
+ * Parses JUnit XML into a structured result (via DOMParser - no XML dependency).
  *
  * @param {string} xml - The raw JUnit XML.
  * @returns {{cases: Array<object>, tally: object, time: number}|null} The parsed result, or null on parse error.

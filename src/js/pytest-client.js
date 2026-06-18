@@ -1,10 +1,10 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Pytest client.
  *
  * The single abstraction the application uses to talk to tests. The rest of the
- * renderer never calls window.g4 for pytest directly — it goes through this client,
+ * renderer never calls window.g4 for pytest directly - it goes through this client,
  * which forwards over the IPC bridge to the main-process pytest backend
  * (pytest-backend.js). Keeping every pytest action behind one client means the
  * transport (or a future real runner) can change without touching the UI.

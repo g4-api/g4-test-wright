@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer utilities: HTML escaping, timestamps, path/date helpers, shared UI primitives + icons.

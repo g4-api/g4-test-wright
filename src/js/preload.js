@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+﻿const { contextBridge, ipcRenderer } = require('electron');
 
 // Dedicated bridge for the pytest backend. The renderer reaches it only through
 // the PytestClient (pytest-client.js), never directly.
@@ -32,7 +32,7 @@ contextBridge.exposeInMainWorld('pytestBackend', {
     // Native picker for a custom interpreter; returns a validated entry or null.
     browseInterpreter: () => ipcRenderer.invoke('pytest:browseInterpreter'),
 
-    // Logical CPU count — used to size the parallel-tests worker pool.
+    // Logical CPU count - used to size the parallel-tests worker pool.
     getCpuCount: () => ipcRenderer.invoke('pytest:getCpuCount')
 });
 
@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld('allureBackend', {
 });
 
 // Safe bridge for app infrastructure (folder picker, plan/report files, state, menu).
-// The renderer never touches Node APIs directly — it only calls globalThis.g4.*.
+// The renderer never touches Node APIs directly - it only calls globalThis.g4.*.
 contextBridge.exposeInMainWorld('g4', {
     appName: 'G4 Test Wright',
     version: '0.1.0',

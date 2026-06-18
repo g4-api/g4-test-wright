@@ -1,4 +1,4 @@
-const path = require('node:path');
+﻿const path = require('node:path');
 const fs = require('node:fs/promises');
 const { app, BrowserWindow, Menu, ipcMain, dialog } = require('electron');
 const pytest = require('./pytest-backend');
@@ -17,7 +17,7 @@ const allure = require('./allure-backend');
  * @returns {Promise<Array<{fullPath: string, relativePath: string, fileName: string}>>}
  */
 async function findFilesByExtension(folder, extension) {
-    // Recursively read the directory (may throw — left to the caller to handle).
+    // Recursively read the directory (may throw - left to the caller to handle).
     const entries = await fs.readdir(folder, { recursive: true, withFileTypes: true });
 
     // Keep only files with the requested extension, resolving each path.
@@ -25,13 +25,16 @@ async function findFilesByExtension(folder, extension) {
     const wantedExtension = extension.toLowerCase();
 
     for (const entry of entries) {
-        if (!entry.isFile() || !entry.name.toLowerCase().endsWith(wantedExtension)) {
+        const isFile = entry.isFile();
+        const isWantedExtension = entry.name.toLowerCase().endsWith(wantedExtension);
+
+        if (!isFile || !isWantedExtension) {
             continue;
         }
 
-        // Node provides parentPath (newer) or path (older) on Dirent.
-        const directory = entry.parentPath || entry.path || folder;
-        const fullPath = path.join(directory, entry.name);
+        // Use parentPath from Dirent to resolve the file location.
+        const fullPath = path.join(entry.parentPath, entry.name);
+
         files.push({
             fullPath,
             relativePath: path.relative(folder, fullPath),
@@ -48,9 +51,15 @@ async function findFilesByExtension(folder, extension) {
  * @returns {string} The absolute settings.json path.
  */
 function getSettingsPath() {
-    // Resolve the root the app keeps its own data beside: packaged → the folder that holds the
-    // executable (portable, writable); dev → the project root, so running from source writes locally.
-    const getDataRoot = () => app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath();
+    // Resolve the root the app keeps its own data beside: packaged uses the folder that holds the
+    // executable (portable, writable); dev uses the project root, so source runs write locally.
+    const getDataRoot = () => {
+        if (app.isPackaged) {
+            return path.dirname(app.getPath('exe'));
+        }
+
+        return app.getAppPath();
+    };
 
     // settings.json lives in a private .userdata folder at the data root.
     return path.join(getDataRoot(), '.userdata', 'settings.json');
@@ -73,7 +82,11 @@ function getSuiteAttributeTotal(xml, attribute) {
     let match;
 
     while ((match = pattern.exec(xml)) !== null) {
-        total += Number(match[1]) || 0;
+        const attributeTotal = Number(match[1]);
+
+        if (attributeTotal) {
+            total += attributeTotal;
+        }
     }
 
     return total;
@@ -102,12 +115,12 @@ function initializeMenu() {
             label: 'File',
             submenu: [
                 {
-                    label: 'Save Plan…',
+                    label: 'Save Plan...',
                     accelerator: 'CmdOrCtrl+S',
                     click: (menuItem, window) => sendMenuAction(menuItem, window, 'savePlan')
                 },
                 {
-                    label: 'Load Plan…',
+                    label: 'Load Plan...',
                     accelerator: 'CmdOrCtrl+O',
                     click: (menuItem, window) => sendMenuAction(menuItem, window, 'loadPlan')
                 },
@@ -225,7 +238,7 @@ function testPlanObject(plan) {
 ipcMain.handle('pytest:browseInterpreter', (event) =>
     pytest.browseInterpreter(BrowserWindow.fromWebContents(event.sender)));
 
-// Logical CPU count — used to size the parallel-run worker pool.
+// Logical CPU count - used to size the parallel-run worker pool.
 ipcMain.handle('pytest:getCpuCount', () => pytest.getCpuCount());
 
 // Discover tests via pytest --collect-only.
@@ -395,7 +408,8 @@ ipcMain.handle('g4:loadState', async () => {
         const state = JSON.parse(await fs.readFile(getSettingsPath(), 'utf8'));
         return { state };
     } catch {
-        return {}; // missing or unreadable → caller falls back to defaults
+        // Missing or unreadable state lets the caller fall back to defaults.
+        return {};
     }
 });
 
@@ -465,7 +479,7 @@ ipcMain.handle('g4:saveState', async (_event, appState) => {
     }
 });
 
-// Real Electron folder picker — the only non-simulated operation for now.
+// Real Electron folder picker - the only non-simulated operation for now.
 ipcMain.handle('g4:selectTestsFolder', async () => {
     // Show the native directory chooser.
     const result = await dialog.showOpenDialog({

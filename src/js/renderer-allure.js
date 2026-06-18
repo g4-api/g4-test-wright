@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer Allure reports: folder, toggles, and open (in-app/browser).

@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /*
  * Renderer layout: resizable panels, splits, drawer, edge handles, and wiring.
@@ -176,7 +176,11 @@ function getRepoMax() {
  * constrain the remaining Tree+Plan area.
  */
 function getSidebarMax() {
-    const repositoryFixedWidth = state.showRepo ? runtime.uiRepoW + RESIZER_TRACK_WIDTH_PIXELS : 0;
+    let repositoryFixedWidth = 0;
+
+    if (state.showRepo) {
+        repositoryFixedWidth = runtime.uiRepoW + RESIZER_TRACK_WIDTH_PIXELS;
+    }
 
     return Math.min(
         SIDEBAR_WIDTH_BOUNDS.maximum,
@@ -446,8 +450,10 @@ function updateBodyGrid() {
  */
 function updateSplitGrid() {
     const split = document.querySelector('.main-split');
+    const isSplitMissing = !split;
+    const isSplitWidthMissing = runtime.uiSplitTreeW <= 0;
 
-    if (!split || runtime.uiSplitTreeW <= 0) {
+    if (isSplitMissing || isSplitWidthMissing) {
         return;
     }
 
